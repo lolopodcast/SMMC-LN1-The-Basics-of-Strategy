@@ -57,10 +57,26 @@ const dict = {
     group_options: ["G1","G2","G3","G4","G5","G6","G7","G8","G9","G10","G11","G12","Others"],
     analytics_total_time: "總學習時間", analytics_total_clicks: "總互動點擊",
     analytics_overall_acc: "總體測驗答對率",
+    analytics_modules_completed: "模組完成數",
     analytics_module: "模組", analytics_time: "停留時間",
     analytics_clicks: "點擊次數", analytics_acc: "答對率",
     analytics_correct_ans_total: "答對 / 已答 / 總題數",
     analytics_no_data: "尚未測驗", analytics_sec: "秒", analytics_times: "次",
+    analytics_status: "狀態",
+    analytics_completed: "已完成",
+    analytics_in_progress: "學習中",
+    analytics_not_started: "未開始",
+    analytics_quiz_chart_title: "各模組測驗表現",
+    analytics_time_chart_title: "各模組學習時間分佈",
+    analytics_saved: "💾 學習歷程已自動儲存",
+    analytics_clear: "🗑 清除歷程",
+    analytics_clear_confirm: "確定要清除所有學習歷程資料嗎？此操作無法復原。",
+    analytics_weakness_title: "⚠️ 弱點分析與複習建議",
+    analytics_weakness_desc: "以下模組答對率低於 75%，建議優先複習：",
+    analytics_weakness_goto: "前往複習 →",
+    analytics_weakness_wrong: "最近答錯的題目",
+    analytics_all_pass: "🎉 太棒了！所有已測驗模組答對率均達 75% 以上，請繼續保持！",
+    analytics_wrong_questions: "答錯題目",
 
     // M0
     m0_nav: "0. 課程總覽",
@@ -227,7 +243,7 @@ const dict = {
     mlab_title: "策略分析互動實驗室",
     mlab_desc: "透過互動圖表與模擬工具，深入探索策略分析的核心概念。",
 
-    date: "Version 2026.03.15",
+    date: "Version 2026.03.30",
     copyright: "For Educational Use Only",
     architect_label: "Architect:",
     architect_name: "Prof. Shihmin Lo",
@@ -257,10 +273,26 @@ const dict = {
     group_options: ["G1","G2","G3","G4","G5","G6","G7","G8","G9","G10","G11","G12","Others"],
     analytics_total_time: "Total Time", analytics_total_clicks: "Total Clicks",
     analytics_overall_acc: "Overall Accuracy",
+    analytics_modules_completed: "Modules Completed",
     analytics_module: "Module", analytics_time: "Time Spent",
     analytics_clicks: "Clicks", analytics_acc: "Accuracy",
     analytics_correct_ans_total: "Correct / Answered / Total",
     analytics_no_data: "Not yet tested", analytics_sec: "s", analytics_times: "x",
+    analytics_status: "Status",
+    analytics_completed: "Completed",
+    analytics_in_progress: "In Progress",
+    analytics_not_started: "Not Started",
+    analytics_quiz_chart_title: "Quiz Performance by Module",
+    analytics_time_chart_title: "Time Distribution by Module",
+    analytics_saved: "💾 Learning progress auto-saved",
+    analytics_clear: "🗑 Clear Data",
+    analytics_clear_confirm: "Are you sure you want to clear all learning data? This cannot be undone.",
+    analytics_weakness_title: "⚠️ Weakness Analysis & Review Suggestions",
+    analytics_weakness_desc: "The following modules have accuracy below 75%. Review recommended:",
+    analytics_weakness_goto: "Go to Review →",
+    analytics_weakness_wrong: "Recently missed questions",
+    analytics_all_pass: "🎉 Excellent! All tested modules have accuracy above 75%. Keep it up!",
+    analytics_wrong_questions: "Wrong Questions",
 
     m0_nav: "0. Overview",
     m0_title: "Superior Performance & the Nature of Strategy",
@@ -419,7 +451,7 @@ const dict = {
     mlab_title: "Strategy Analysis Interactive Lab",
     mlab_desc: "Explore core strategy concepts through interactive charts and simulation tools.",
 
-    date: "Version 2026.03.15",
+    date: "Version 2026.03.30",
     copyright: "For Educational Use Only",
     architect_label: "Architect:",
     architect_name: "Prof. Shihmin Lo",
@@ -589,14 +621,31 @@ const ModuleQuiz = ({ questions, t, moduleId, onQuizSubmit }) => {
   const [quizIndices] = useState(() =>
     [...Array(questions.length).keys()].sort(() => Math.random() - 0.5).slice(0, 4)
   );
+  const [shuffledMaps] = useState(() =>
+    quizIndices.map(qIdx => {
+      const n = questions[qIdx].opts.length;
+      return [...Array(n).keys()].sort(() => Math.random() - 0.5);
+    })
+  );
+  const getResults = () => {
+    const wrongIdxs = [];
+    let correct = 0;
+    quizIndices.forEach((qIdx, qi) => {
+      const displayIdx = selected[qi];
+      const originalIdx = shuffledMaps[qi][displayIdx];
+      if (originalIdx === questions[qIdx].ans) correct++;
+      else wrongIdxs.push(qIdx);
+    });
+    return { correct, wrongIdxs };
+  };
   const handleSubmit = () => {
     if (Object.keys(selected).length < quizIndices.length) return;
-    const correctCount = quizIndices.filter((qIdx, i) => selected[i] === questions[qIdx].ans).length;
+    const { correct, wrongIdxs } = getResults();
     setSubmitted(true);
-    onQuizSubmit(moduleId, correctCount, quizIndices.length);
+    onQuizSubmit(moduleId, correct, quizIndices.length, wrongIdxs);
   };
   const handleRetry = () => { setSelected({}); setSubmitted(false); };
-  const correctCount = submitted ? quizIndices.filter((qIdx, i) => selected[i] === questions[qIdx].ans).length : 0;
+  const correctCount = submitted ? getResults().correct : 0;
   return (
     <div className="mt-8 bg-slate-50 dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-700">
       <h3 className="font-serif font-bold text-xl text-[#004030] dark:text-[#D8C3A5] mb-6 flex items-center">
@@ -604,20 +653,24 @@ const ModuleQuiz = ({ questions, t, moduleId, onQuizSubmit }) => {
       </h3>
       {quizIndices.map((qIdx, qi) => {
         const q = questions[qIdx];
+        const sMap = shuffledMaps[qi]; // e.g. [2,0,3,1] means display order
         return (
           <div key={qIdx} className="mb-6">
             <p className="font-semibold text-slate-800 dark:text-slate-200 mb-3">{qi+1}. {q.q}</p>
             <div className="space-y-2">
-              {q.opts.map((opt, oi) => {
+              {sMap.map((origIdx, displayIdx) => {
+                const opt = q.opts[origIdx];
+                const isCorrectAnswer = origIdx === q.ans;
+                const isSelected = selected[qi] === displayIdx;
                 let cls = "w-full text-left px-4 py-2.5 rounded-lg border text-sm transition-colors ";
                 if (!submitted) {
-                  cls += selected[qi] === oi ? "border-[#004030] bg-[#004030]/10 dark:bg-[#D8C3A5]/10 text-[#004030] dark:text-[#D8C3A5] font-semibold" : "border-slate-200 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300";
+                  cls += isSelected ? "border-[#004030] bg-[#004030]/10 dark:bg-[#D8C3A5]/10 text-[#004030] dark:text-[#D8C3A5] font-semibold" : "border-slate-200 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300";
                 } else {
-                  if (oi === q.ans) cls += "border-green-500 bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 font-semibold";
-                  else if (selected[qi] === oi) cls += "border-red-400 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400";
+                  if (isCorrectAnswer) cls += "border-green-500 bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 font-semibold";
+                  else if (isSelected) cls += "border-red-400 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400";
                   else cls += "border-slate-200 dark:border-slate-600 text-slate-500 dark:text-slate-500";
                 }
-                return <button key={oi} className={cls} onClick={() => !submitted && setSelected({...selected, [qi]: oi})}>{opt}</button>;
+                return <button key={displayIdx} className={cls} onClick={() => !submitted && setSelected({...selected, [qi]: displayIdx})}>{opt}</button>;
               })}
             </div>
             {submitted && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400 italic">{t.explanation}：{q.exp}</p>}
@@ -640,6 +693,15 @@ const ModuleQuiz = ({ questions, t, moduleId, onQuizSubmit }) => {
 };
 
 function App() {
+  const STORAGE_KEY = 'smmc_strategy_analytics';
+  const loadSaved = () => {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch(e) {}
+    return null;
+  };
+  const saved = loadSaved();
   const [lang, setLang] = useState('zh');
   const [isDark, setIsDark] = useState(false);
   const [module, setModule] = useState(0);
@@ -652,14 +714,31 @@ function App() {
     return () => document.removeEventListener('mousedown', handler);
   }, [menuOpen]);
   const [ttsState, setTtsState] = useState('idle');
-  const [studentInfo, setStudentInfo] = useState({ group:'', dept:'', id:'', name:'' });
-  const [analytics, setAnalytics] = useState({
+  const [studentInfo, setStudentInfo] = useState(saved?.studentInfo || { group:'', dept:'', id:'', name:'' });
+  const [analytics, setAnalytics] = useState(saved?.analytics || {
     time: Array(N).fill(0), clicks: Array(N).fill(0),
     quizCorrect: Array(N).fill(0), quizTotal: Array(N).fill(0)
   });
+  const [wrongQs, setWrongQs] = useState(saved?.wrongQs || Array.from({length:N},()=>[]));
   const contentRef = useRef(null);
   const timerRef = useRef(null);
   const t = dict[lang];
+
+  // localStorage auto-save
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ analytics, studentInfo, wrongQs }));
+    } catch(e) {}
+  }, [analytics, studentInfo, wrongQs]);
+
+  const handleClearData = () => {
+    if (!window.confirm(t.analytics_clear_confirm)) return;
+    const fresh = { time: Array(N).fill(0), clicks: Array(N).fill(0), quizCorrect: Array(N).fill(0), quizTotal: Array(N).fill(0) };
+    setAnalytics(fresh);
+    setStudentInfo({ group:'', dept:'', id:'', name:'' });
+    setWrongQs(Array.from({length:N},()=>[]));
+    try { window.localStorage.removeItem(STORAGE_KEY); } catch(e) {}
+  };
 
   useEffect(() => {
     if (isDark) document.documentElement.classList.add('dark');
@@ -685,13 +764,20 @@ function App() {
     if (mIdx >= 0 && mIdx < N) setAnalytics(a => { const c = [...a.clicks]; c[mIdx]++; return {...a, clicks: c}; });
   };
 
-  const handleQuizSubmit = (modId, correct, total) => {
+  const handleQuizSubmit = (modId, correct, total, wrongIdxs) => {
     const mIdx = modId - 1;
-    if (mIdx >= 0 && mIdx < N) setAnalytics(a => {
-      const qc = [...a.quizCorrect]; const qt = [...a.quizTotal];
-      qc[mIdx] = correct; qt[mIdx] = total;
-      return {...a, quizCorrect: qc, quizTotal: qt};
-    });
+    if (mIdx >= 0 && mIdx < N) {
+      setAnalytics(a => {
+        const qc = [...a.quizCorrect]; const qt = [...a.quizTotal];
+        qc[mIdx] = correct; qt[mIdx] = total;
+        return {...a, quizCorrect: qc, quizTotal: qt};
+      });
+      setWrongQs(prev => {
+        const next = [...prev];
+        next[mIdx] = wrongIdxs || [];
+        return next;
+      });
+    }
   };
 
   const handleTTS = (action) => {
@@ -710,7 +796,7 @@ function App() {
         texts = [t[`${mk}_title`], t[`${mk}_p1`], t[`${mk}_p2`], t[`${mk}_p3`], ...(t[`${mk}_cards`]||[]).map(c=>`${c.title}. ${c.desc}`), ...(t[`${mk}_timeline`]||[]).map(s=>`${s.title}. ${s.desc}`), ...(t[`${mk}_terms`]||[]).flatMap(term=>[term.front, term.back])].filter(Boolean);
       } else if (module === N+1) { texts = [t.m6_title, t.m6_desc].filter(Boolean); }
       else if (module === N+2) { texts = [t.mlab_title, t.mlab_desc].filter(Boolean); }
-      else { texts = [t.analytics_title, t.analytics_desc].filter(Boolean); }
+      else { texts = [t.analytics_title, t.analytics_desc, t.analytics_saved, t.analytics_weakness_title, t.analytics_weakness_desc, t.analytics_all_pass].filter(Boolean); }
       const text = texts.join(sep);
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.rate = 0.95;
@@ -732,19 +818,35 @@ function App() {
   const handleExportCSV = () => {
     const BOM = '\uFEFF';
     const mNavKeys = ['m1_nav','m2_nav','m3_nav','m4_nav','m5_nav'];
+    const mQKeys = ['m1_q','m2_q','m3_q','m4_q','m5_q'];
+    const fmtT = (s) => { const m=Math.floor(s/60); const ss=s%60; return m>0?`${m}m${ss}s`:`${ss}s`; };
+    const getStatusLabel = (i) => {
+      if (analytics.quizTotal[i] > 0) return t.analytics_completed;
+      if (analytics.time[i] > 0 || analytics.clicks[i] > 0) return t.analytics_in_progress;
+      return t.analytics_not_started;
+    };
+    const getWrongQTexts = (i) => {
+      if (!wrongQs[i] || wrongQs[i].length === 0) return '-';
+      const qs = t[mQKeys[i]];
+      return wrongQs[i].map(qIdx => qs[qIdx]?.q || '').filter(Boolean).join(' | ');
+    };
     const rows = [
       [t.analytics_group, t.analytics_dept, t.analytics_id, t.analytics_name],
       [studentInfo.group, studentInfo.dept, studentInfo.id, studentInfo.name],[],
-      [t.analytics_module, t.analytics_time, t.analytics_clicks, t.analytics_acc, t.analytics_correct_ans_total],
+      [t.analytics_module, t.analytics_status, t.analytics_time, t.analytics_clicks, t.analytics_acc, t.analytics_correct_ans_total, t.analytics_wrong_questions],
       ...Array.from({length:N},(_,i) => {
         const acc = analytics.quizTotal[i]>0 ? Math.round(analytics.quizCorrect[i]/analytics.quizTotal[i]*100)+'%' : t.analytics_no_data;
         const ans = analytics.quizTotal[i]>0 ? `${analytics.quizCorrect[i]}/${analytics.quizTotal[i]}/8` : t.analytics_no_data;
-        return [t[mNavKeys[i]], analytics.time[i]+t.analytics_sec, analytics.clicks[i]+t.analytics_times, acc, ans];
+        const wq = getWrongQTexts(i);
+        return [t[mNavKeys[i]], getStatusLabel(i), fmtT(analytics.time[i]), analytics.clicks[i]+t.analytics_times, acc, ans, `"${wq}"`];
       })
     ];
     const csv = BOM + rows.map(r=>r.join(',')).join('\n');
+    const today = new Date().toISOString().slice(0,10).replace(/-/g,'');
+    const safeName = (studentInfo.name || 'student').replace(/[^a-zA-Z0-9\u4e00-\u9fff]/g, '_');
+    const fileName = `SMMC_${safeName}_${today}.csv`;
     const a = document.createElement('a'); a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
-    a.download = 'learning_analytics.csv'; a.click();
+    a.download = fileName; a.click();
   };
 
   const modulesList = [
@@ -917,33 +1019,151 @@ function App() {
       const overallAcc = totalAnswered > 0 ? Math.round(totalCorrect/totalAnswered*100)+'%' : t.analytics_no_data;
       const canExport = studentInfo.group && studentInfo.dept && studentInfo.id && studentInfo.name;
       const mNavKeys = ['m1_nav','m2_nav','m3_nav','m4_nav','m5_nav'];
+      const mQKeys = ['m1_q','m2_q','m3_q','m4_q','m5_q'];
+      const fmtTime = (s) => { const m=Math.floor(s/60); const ss=s%60; return m>0?`${m}m ${ss<10?'0':''}${ss}s`:`${ss}s`; };
+      const modulesCompleted = Array.from({length:N},(_,i)=>analytics.quizTotal[i]>0).filter(Boolean).length;
+      const getStatus = (i) => {
+        if (analytics.quizTotal[i] > 0) return {label: t.analytics_completed, color: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'};
+        if (analytics.time[i] > 0 || analytics.clicks[i] > 0) return {label: t.analytics_in_progress, color: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400'};
+        return {label: t.analytics_not_started, color: 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400'};
+      };
+      const maxTime = Math.max(...analytics.time, 1);
+      // Weakness analysis
+      const weakModules = Array.from({length:N},(_,i)=>i).filter(i => {
+        if (analytics.quizTotal[i] === 0) return false;
+        return Math.round(analytics.quizCorrect[i]/analytics.quizTotal[i]*100) < 75;
+      });
+      const testedModules = Array.from({length:N},(_,i)=>i).filter(i => analytics.quizTotal[i] > 0);
+      const allPass = testedModules.length > 0 && weakModules.length === 0;
       return (
         <div className={base}>
           <H2>{t.analytics_title}</H2>
           <p className="text-slate-500 dark:text-slate-400">{t.analytics_desc}</p>
-          <div className="grid grid-cols-3 gap-4">
-            {[{label:t.analytics_total_time, val:totalTime+t.analytics_sec},{label:t.analytics_total_clicks, val:totalClicks+t.analytics_times},{label:t.analytics_overall_acc, val:overallAcc}].map((s,i)=>(
+          {/* Save indicator */}
+          <div className="flex items-center justify-between">
+            <p className="text-xs text-green-600 dark:text-green-400 font-medium">{t.analytics_saved}</p>
+          </div>
+          {/* Summary Cards */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            {[
+              {label:t.analytics_total_time, val:fmtTime(totalTime)},
+              {label:t.analytics_total_clicks, val:totalClicks+t.analytics_times},
+              {label:t.analytics_overall_acc, val:overallAcc},
+              {label:t.analytics_modules_completed, val:`${modulesCompleted} / ${N}`}
+            ].map((s,i)=>(
               <div key={i} className="bg-white dark:bg-slate-800 rounded-xl p-4 border border-slate-200 dark:border-slate-700 text-center shadow-sm">
                 <p className="text-2xl font-black font-serif text-[#004030] dark:text-[#D8C3A5]">{s.val}</p>
                 <p className="text-xs text-slate-500 mt-1">{s.label}</p>
               </div>
             ))}
           </div>
+          {/* Progress Bar */}
+          <div className="bg-white dark:bg-slate-800 rounded-xl p-5 border border-slate-200 dark:border-slate-700 shadow-sm">
+            <div className="flex justify-between items-center mb-2">
+              <span className="text-sm font-semibold text-slate-600 dark:text-slate-400">{lang==='zh'?'整體學習進度':'Overall Progress'}</span>
+              <span className="text-sm font-bold text-[#004030] dark:text-[#D8C3A5]">{Math.round(modulesCompleted/N*100)}%</span>
+            </div>
+            <div className="w-full bg-slate-200 dark:bg-slate-700 rounded-full h-3">
+              <div className="bg-[#004030] dark:bg-[#D8C3A5] h-3 rounded-full transition-all duration-500" style={{width:`${modulesCompleted/N*100}%`}}/>
+            </div>
+            <div className="flex mt-2 gap-1">{Array.from({length:N},(_,i)=>{
+              return <div key={i} className={`flex-1 h-2 rounded-full ${analytics.quizTotal[i]>0?'bg-[#004030] dark:bg-[#D8C3A5]':analytics.time[i]>0?'bg-[#D8C3A5] dark:bg-[#004030]':'bg-slate-200 dark:bg-slate-700'}`} title={t[mNavKeys[i]]}/>;
+            })}</div>
+          </div>
+          {/* Weakness Analysis Panel */}
+          {allPass ? (
+            <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-xl p-5 shadow-sm">
+              <p className="text-base font-bold text-green-700 dark:text-green-400">{t.analytics_all_pass}</p>
+            </div>
+          ) : weakModules.length > 0 ? (
+            <div className="bg-yellow-50 dark:bg-yellow-900/10 border border-yellow-300 dark:border-yellow-700 rounded-xl p-5 shadow-sm space-y-4">
+              <h3 className="font-serif font-bold text-lg text-yellow-800 dark:text-yellow-300">{t.analytics_weakness_title}</h3>
+              <p className="text-sm text-yellow-700 dark:text-yellow-400">{t.analytics_weakness_desc}</p>
+              {weakModules.map(i => {
+                const pct = Math.round(analytics.quizCorrect[i]/analytics.quizTotal[i]*100);
+                const wqs = wrongQs[i] || [];
+                const qs = t[mQKeys[i]];
+                return (
+                  <div key={i} className="bg-white dark:bg-slate-800 rounded-lg p-4 border border-yellow-200 dark:border-yellow-700/50">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="font-bold text-sm text-[#004030] dark:text-[#D8C3A5]">{t[mNavKeys[i]]}</span>
+                      <button onClick={()=>setModule(i+1)} className="text-xs font-bold text-[#004030] dark:text-[#D8C3A5] hover:underline">{t.analytics_weakness_goto}</button>
+                    </div>
+                    <div className="w-full bg-slate-200 dark:bg-slate-700 rounded-full h-3 mb-2">
+                      <div className={`h-3 rounded-full ${pct>=50?'bg-yellow-500':'bg-red-400'}`} style={{width:`${pct}%`}}/>
+                    </div>
+                    <p className="text-xs text-slate-500 mb-2">{t.analytics_acc}: {pct}% ({analytics.quizCorrect[i]}/{analytics.quizTotal[i]})</p>
+                    {wqs.length > 0 && (
+                      <div>
+                        <p className="text-xs font-semibold text-yellow-700 dark:text-yellow-400 mb-1">{t.analytics_weakness_wrong}:</p>
+                        <ul className="space-y-1">
+                          {wqs.map((qIdx, j) => (
+                            <li key={j} className="text-xs text-slate-600 dark:text-slate-400 pl-3 border-l-2 border-yellow-400">{qs[qIdx]?.q || ''}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
+          {/* Quiz Performance Chart */}
+          <div className="bg-white dark:bg-slate-800 rounded-xl p-5 border border-slate-200 dark:border-slate-700 shadow-sm">
+            <h3 className="font-serif font-bold text-base text-[#004030] dark:text-[#D8C3A5] mb-4">{t.analytics_quiz_chart_title}</h3>
+            <div className="space-y-3">{Array.from({length:N},(_,i)=>{
+              const pct = analytics.quizTotal[i]>0 ? Math.round(analytics.quizCorrect[i]/analytics.quizTotal[i]*100) : 0;
+              const tested = analytics.quizTotal[i]>0;
+              return (
+                <div key={i} className="flex items-center gap-3">
+                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400 w-8 shrink-0 text-right">M{i+1}</span>
+                  <div className="flex-1 bg-slate-100 dark:bg-slate-700 rounded-full h-5 relative overflow-hidden">
+                    {tested && <div className={`h-5 rounded-full transition-all duration-500 ${pct>=75?'bg-green-500':pct>=50?'bg-yellow-500':'bg-red-400'}`} style={{width:`${pct}%`}}/>}
+                    <span className="absolute inset-0 flex items-center justify-center text-[10px] font-bold text-slate-600 dark:text-slate-300">{tested?`${pct}%`:'-'}</span>
+                  </div>
+                  <span className="text-xs text-slate-400 w-12 shrink-0">{tested?`${analytics.quizCorrect[i]}/${analytics.quizTotal[i]}`:'-'}</span>
+                </div>
+              );
+            })}</div>
+          </div>
+          {/* Time Distribution Chart */}
+          <div className="bg-white dark:bg-slate-800 rounded-xl p-5 border border-slate-200 dark:border-slate-700 shadow-sm">
+            <h3 className="font-serif font-bold text-base text-[#004030] dark:text-[#D8C3A5] mb-4">{t.analytics_time_chart_title}</h3>
+            <div className="space-y-3">{Array.from({length:N},(_,i)=>(
+              <div key={i} className="flex items-center gap-3">
+                <span className="text-xs font-medium text-slate-500 dark:text-slate-400 w-8 shrink-0 text-right">M{i+1}</span>
+                <div className="flex-1 bg-slate-100 dark:bg-slate-700 rounded-full h-5 relative overflow-hidden">
+                  <div className="h-5 rounded-full bg-[#004030] dark:bg-[#D8C3A5] transition-all duration-500" style={{width:`${Math.round(analytics.time[i]/maxTime*100)}%`}}/>
+                  <span className="absolute inset-0 flex items-center justify-center text-[10px] font-bold text-slate-600 dark:text-slate-300">{fmtTime(analytics.time[i])}</span>
+                </div>
+                <span className="text-xs text-slate-400 w-16 shrink-0">{analytics.clicks[i]}{t.analytics_times}</span>
+              </div>
+            ))}</div>
+          </div>
+          {/* Detailed Table */}
           <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden shadow-sm">
             <table className="w-full text-sm"><thead><tr className="bg-[#004030] text-[#D8C3A5]">
-              <th className="text-left p-3">{t.analytics_module}</th><th className="text-center p-3">{t.analytics_time}</th><th className="text-center p-3">{t.analytics_clicks}</th><th className="text-center p-3">{t.analytics_acc}</th><th className="text-center p-3 hidden md:table-cell">{t.analytics_correct_ans_total}</th>
+              <th className="text-left p-3">{t.analytics_module}</th>
+              <th className="text-center p-3">{t.analytics_status}</th>
+              <th className="text-center p-3">{t.analytics_time}</th>
+              <th className="text-center p-3">{t.analytics_clicks}</th>
+              <th className="text-center p-3">{t.analytics_acc}</th>
+              <th className="text-center p-3 hidden md:table-cell">{t.analytics_correct_ans_total}</th>
             </tr></thead><tbody>{Array.from({length:N},(_,i)=>{
               const acc = analytics.quizTotal[i]>0 ? Math.round(analytics.quizCorrect[i]/analytics.quizTotal[i]*100)+'%' : t.analytics_no_data;
               const ans = analytics.quizTotal[i]>0 ? `${analytics.quizCorrect[i]}/${analytics.quizTotal[i]}/8` : t.analytics_no_data;
+              const status = getStatus(i);
               return <tr key={i} className="border-t border-slate-100 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/50">
                 <td className="p-3 font-medium text-[#004030] dark:text-[#D8C3A5]">{t[mNavKeys[i]]}</td>
-                <td className="p-3 text-center">{analytics.time[i]}{t.analytics_sec}</td>
+                <td className="p-3 text-center"><span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${status.color}`}>{status.label}</span></td>
+                <td className="p-3 text-center">{fmtTime(analytics.time[i])}</td>
                 <td className="p-3 text-center">{analytics.clicks[i]}{t.analytics_times}</td>
                 <td className="p-3 text-center">{acc}</td>
                 <td className="p-3 text-center hidden md:table-cell">{ans}</td>
               </tr>;
             })}</tbody></table>
           </div>
+          {/* Student Form + Export + Clear */}
           <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
             <h3 className="font-serif font-bold text-lg text-[#004030] dark:text-[#D8C3A5] mb-4">{t.analytics_form_title}</h3>
             <div className="grid grid-cols-2 gap-4">
@@ -958,7 +1178,10 @@ function App() {
               <div><label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">{t.analytics_name}</label>
                 <input value={studentInfo.name} onChange={e=>setStudentInfo({...studentInfo, name:e.target.value})} placeholder={t.analytics_name_ph} className="w-full border border-slate-200 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200"/></div>
             </div>
-            <button onClick={handleExportCSV} disabled={!canExport} className="mt-4 px-6 py-2.5 bg-[#004030] dark:bg-[#D8C3A5] text-white dark:text-[#004030] font-bold rounded-lg disabled:opacity-40 hover:bg-[#002b20] transition-colors text-sm">{canExport ? t.analytics_export_csv : t.analytics_fill_required}</button>
+            <div className="flex items-center gap-3 mt-4 flex-wrap">
+              <button onClick={handleExportCSV} disabled={!canExport} className="px-6 py-2.5 bg-[#004030] dark:bg-[#D8C3A5] text-white dark:text-[#004030] font-bold rounded-lg disabled:opacity-40 hover:bg-[#002b20] transition-colors text-sm">{canExport ? t.analytics_export_csv : t.analytics_fill_required}</button>
+              <button onClick={handleClearData} className="px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg transition-colors text-sm">{t.analytics_clear}</button>
+            </div>
           </div>
           {renderNavBottom()}
         </div>
