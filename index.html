@@ -3,7 +3,9 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>策略管理：卓越績效與策略的本質</title>
+<title>SMMC: Superior Performance & Strategy</title>
+<!-- DOMPurify for Content Sanitization -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.6/purify.min.js"></script>
 <script src="https://cdn.tailwindcss.com"></script>
 <link href="https://fonts.googleapis.com/css2?family=Merriweather:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
 <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
@@ -12,12 +14,14 @@
 <script>
 tailwind.config = {
   darkMode: 'class',
-  theme: { extend: { fontFamily: { sans: ['Inter','sans-serif'], serif: ['Merriweather','serif'] } } }
+  theme: { extend: { colors: { bcg: { green: '#004030', gold: '#D8C3A5', dark: '#121212' } }, fontFamily: { sans: ['Inter','sans-serif'], serif: ['Merriweather','serif'] } } }
 }
 </script>
 <style>
 @keyframes fadeInUp { from{opacity:0;transform:translateY(15px)} to{opacity:1;transform:translateY(0)} }
+@keyframes slideInRight { from{opacity:0;transform:translateX(50px)} to{opacity:1;transform:translateX(0)} }
 .animate-fade-in { animation: fadeInUp 0.5s ease-out forwards; }
+.animate-toast { animation: slideInRight 0.3s ease-out forwards; }
 .perspective { perspective: 1000px; }
 .transform-style-3d { transform-style: preserve-3d; }
 .backface-hidden { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
@@ -25,486 +29,420 @@ tailwind.config = {
 ::-webkit-scrollbar { width: 6px; }
 ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
 .dark ::-webkit-scrollbar-thumb { background: #475569; }
+/* Anti-selection classes */
+.no-select { user-select: none; -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none; }
 </style>
 </head>
-<body>
+<body class="bg-[#f4f4f4] dark:bg-[#121212] transition-colors duration-300">
 <div id="root"></div>
 <script type="text/babel">
-const { useState, useEffect, useRef } = React;
+const { useState, useEffect, useRef, useCallback } = React;
 
+// --- Configs ---
+const TOTAL_MODULES = 9; // 0 to 8
+const CONTENT_MODULES = 5; // M1 to M5
+
+// --- Dictionary Data ---
 const dict = {
   zh: {
-    title: "卓越績效與策略的本質",
-    subtitle: "SMMC · 國際策略管理互動學習",
-    nav_modules: "單元目錄",
-    nav_prev: "上一單元",
-    nav_next: "下一單元",
-    key_terms: "關鍵專有名詞",
-    flip_prompt: "點擊翻轉",
-    audio_read: "語音導覽",
-    quiz_title: "模組知識檢定（隨機 4 題）",
-    submit: "提交答案",
-    retry: "重新測驗",
+    title: "卓越績效與策略的本質", subtitle: "SMMC · 國際策略管理互動學習",
+    nav_modules: "單元目錄", nav_prev: "上一主題", nav_next: "下一主題",
+    hl_title: "核心亮點 / 關鍵字", dd_title: "深度解析 (Deep Dive)", wrap_title: "單元總結 (Wrap-up)",
+    key_terms: "關鍵專有名詞 (學習卡)", flip_prompt: "點擊翻轉", audio_read: "語音導覽",
+    quiz_title: "模組知識檢定", submit: "提交答案", retry: "重新測驗", next_btn: "下一組",
     score: "得分", correct: "正確", incorrect: "錯誤", explanation: "解析",
-    analytics_title: "學習歷程分析",
-    analytics_desc: "追蹤您的學習進度、互動頻率與測驗表現",
-    analytics_form_title: "填寫學習者資訊",
-    analytics_group: "組別", analytics_dept: "系級",
-    analytics_id: "學號", analytics_name: "姓名",
-    analytics_dept_ph: "例：IBS3", analytics_id_ph: "例：112212099", analytics_name_ph: "請輸入姓名",
-    analytics_export_csv: "匯出 CSV 歷程記錄",
-    analytics_fill_required: "請填寫完整資訊以解鎖匯出",
+    analytics_title: "學習歷程分析", analytics_desc: "追蹤您的學習進度、互動頻率、學習卡進度與測驗表現",
+    analytics_form_title: "填寫學習者資訊", analytics_group: "組別", analytics_dept: "系級",
+    analytics_id: "學號", analytics_name: "姓名", analytics_export_csv: "匯出 CSV 歷程記錄",
+    analytics_fill_required: "請填寫完整資訊 (組別, 學號, 姓名) 以解鎖匯出",
+    analytics_export_success: "匯出成功！",
     group_options: ["G1","G2","G3","G4","G5","G6","G7","G8","G9","G10","G11","G12","Others"],
+    analytics_summary: "學習成效總覽", analytics_details: "各模組學習成效明細",
     analytics_total_time: "總學習時間", analytics_total_clicks: "總互動點擊",
-    analytics_overall_acc: "總體測驗答對率",
-    analytics_modules_completed: "模組完成數",
-    analytics_module: "模組", analytics_time: "停留時間",
-    analytics_clicks: "點擊次數", analytics_acc: "答對率",
-    analytics_correct_ans_total: "答對 / 已答 / 總題數",
-    analytics_no_data: "尚未測驗", analytics_sec: "秒", analytics_times: "次",
-    analytics_status: "狀態",
-    analytics_completed: "已完成",
-    analytics_in_progress: "學習中",
-    analytics_not_started: "未開始",
-    analytics_quiz_chart_title: "各模組測驗表現",
-    analytics_time_chart_title: "各模組學習時間分佈",
-    analytics_saved: "💾 學習歷程已自動儲存",
-    analytics_clear: "🗑 清除歷程",
-    analytics_clear_confirm: "確定要清除所有學習歷程資料嗎？此操作無法復原。",
-    analytics_weakness_title: "⚠️ 弱點分析與複習建議",
-    analytics_weakness_desc: "以下模組答對率低於 75%，建議優先複習：",
-    analytics_weakness_goto: "前往複習 →",
-    analytics_weakness_wrong: "最近答錯的題目",
-    analytics_all_pass: "🎉 太棒了！所有已測驗模組答對率均達 75% 以上，請繼續保持！",
-    analytics_wrong_questions: "答錯題目",
+    analytics_overall_acc: "總體測驗答對率", analytics_overall_cards: "學習卡總翻閱率",
+    analytics_module: "單元模組", analytics_time: "停留時間", analytics_clicks: "點擊數",
+    analytics_cards: "學習卡 (已讀/總數)", analytics_quiz: "知識檢定 (答對/總題)",
+    analytics_no_data: "尚未開始", analytics_status: "狀態", analytics_completed: "已完成",
+    analytics_in_progress: "學習中", analytics_not_started: "未開始",
+    analytics_clear: "🗑 清除歷程", analytics_clear_confirm: "確定要清除所有學習歷程資料嗎？此操作無法復原。",
+    quiz_correct_fb: "太棒了！完全正確。", quiz_incorrect_fb: "答錯了，請參考下方解析。",
+    lab_pie_title: "績效差異來源分佈", lab_pie_ind: "產業效應", lab_pie_firm: "企業效應", lab_pie_other: "其他效應",
+    lab_line_title: "零售三巨頭 ROIC 趨勢 (1994–2008)",
+    lab_level_title: "策略層級結構", lab_level_desc: "▲ 策略範疇由上而下遞減，細節由下而上遞增",
+    lab_npv_title: "NPV (淨現值) 專案決策試算", lab_npv_rate: "折現率 / 資金成本", lab_npv_init: "期初投資額", lab_npv_cf: "每年現金流入 (以4年計)",
+    lab_npv_est: "專案淨現值估算", lab_npv_good: "✔ NPV大於零，專案創造價值，建議投資。", lab_npv_bad: "✘ NPV小於零，專案摧毀價值，建議拒絕。",
+    
+    m0_nav: "0. 執行概要", m0_title: "執行概要：策略的本質", 
+    m0_hl: "卓越績效、競爭優勢、企業效應、價值極大化",
+    m0_p: [
+      "策略是組織或個人在動盪且競爭的環境中，追求卓越績效與永續經營的核心手段。在當今全球化與科技加速變遷的商業局勢中，企業比以往任何時候都更需要清晰的策略方向來導航不確定性。本系列模組將帶您系統性地解構「策略」的定義、分析架構、形成過程以及實務上的應用。",
+      "根據實證研究，企業績效的差異中，僅有約 20% 來自於「產業結構」（即選擇在哪個產業競爭），高達 30% 到 45% 的差異是源自於「企業效應」——也就是企業自身所做出的策略選擇與獨特能力的建構。這意味著，身處於同一個產業，為什麼 Walmart 能長期超越 Target 與 Costco，或者為什麼台積電能主導全球晶圓代工市場，其根本原因都在於策略的優劣。",
+      "透過接下來的單元，我們將從軍事起源探討策略的本質，學習如何調和內部資源與外部環境（策略契合），並區分企業策略（Where to play）與事業策略（How to win）。我們將以客觀的數據與經典的微個案，為您建構一套嚴謹且可行的商管顧問級策略思維框架。"
+    ],
+    m0_wrap: "了解策略的本質是建立競爭優勢的第一步。策略不僅僅是規劃，更是做出不可逆轉的承諾與選擇。請準備好進入下一個單元，深入探討卓越績效的真正來源。",
 
-    // M0
-    m0_nav: "0. 課程總覽",
-    m0_title: "卓越績效與策略的本質",
-    m0_intro: "策略是組織或個人追求卓越績效的核心手段。本單元以 Grant 教科書第一章與 Lo 教授講義為基礎，系統性地解構「策略」的定義、分析架構、形成過程與實務應用，並透過 TSMC、Ryanair、Honda 等經典微個案，幫助您建立完整的策略思維。",
-    m0_why: "為什麼學習策略管理至關重要？",
-    m0_why_desc: "研究顯示，企業績效差異中約 30%–45% 來自企業自身的策略選擇（Firm Effects），僅約 20% 來自產業結構。在全球化與技術加速變遷的時代，企業比以往更需要清晰的策略方向來導航不確定性。",
-    m0_stats: [
-      { val: "30–45%", label: "企業效應佔績效差異" },
-      { val: "~20%", label: "產業效應佔績效差異" },
-      { val: "1987", label: "TSMC 創立晶圓代工模式" },
-      { val: "64%", label: "TSMC 全球純代工市佔率(2024)" }
+    m1_nav: "1. 卓越績效的來源", m1_title: "卓越績效的來源",
+    m1_hl: "產業效應 (Industry Effects)、企業效應 (Firm Effects)、投入資本報酬率 (ROIC)",
+    m1_p: [
+      "為什麼在同一個產業中，有些企業能持續獲得卓越績效，有些卻苦苦掙扎？實證研究為我們解答了這個問題：企業績效差異可分解為三大來源：產業效應（約 20%）、企業效應（約 30%–45%）、以及其他效應（包含總公司、年度景氣、無法解釋的變異，約 35%–50%）。這項數據打破了傳統認為「選對產業就贏了一半」的迷思。",
+      "「選擇正確的產業」固然重要，但「如何在產業中競爭」才是決定勝負的關鍵。以美國零售業為例，1994至2008年間，Walmart 的投入資本報酬率（ROIC）持續維持在 13–16% 的高點，領先 Target 與 Costco。這背後正是 Walmart 透過「每日低價」的定位，結合極致的供應鏈效率與採購規模經濟，建立了競爭對手難以複製的企業效應。",
+      "對於營利企業而言，卓越績效的終極衡量指標是「長期股東價值的極大化」，這主要由獲利能力（如 ROIC）與利潤成長兩大引擎所驅動。然而，在現代商業環境中，這個單一觀點也面臨了利害關係人理論以及 ESG (環境、社會、公司治理) 等多方視角的挑戰，要求企業在追求財務回報的同時，平衡社會責任。"
     ],
-    m0_modules: [
-      { num: "01", title: "卓越績效的來源", desc: "績效差異的分解、產業效應與企業效應、股東價值的張力" },
-      { num: "02", title: "策略的定義與本質", desc: "策略的軍事起源、經典定義、策略 vs. 戰術 vs. 營運效能" },
-      { num: "03", title: "策略分析的基本架構", desc: "企業—策略—環境連結、策略契合、SWOT 的侷限" },
-      { num: "04", title: "企業策略與事業策略", desc: "Where vs. How、策略層級、策略組態與創新" },
-      { num: "05", title: "策略的形成過程", desc: "設計 vs. 湧現、Honda 經典論戰、計畫性湧現" }
-    ],
-    m0_start: "開始學習 →",
-
-    // M1
-    m1_nav: "1. 卓越績效的來源",
-    m1_title: "卓越績效的來源：為何需要策略？",
-    m1_p1: "為什麼同一產業中，有些企業能持續獲得卓越績效，有些卻苦苦掙扎？研究顯示，企業績效差異可分解為三大來源：產業效應（約 20%）、企業效應（約 30%–45%）、以及其他效應（包含總公司、年度景氣、無法解釋的變異，約 35%–50%）。這意味著「選擇正確的產業」固然重要，但「如何在產業中競爭」更為關鍵。",
-    m1_p2: "「策略的目的是幫助我們贏得勝利。成功極少是純粹隨機的結果，也很少僅取決於初始資源的優劣。」— Robert M. Grant",
-    m1_p3: "以美國零售業為例，1994–2008 年間 Walmart 的投入資本報酬率（ROIC）持續領先 Target 與 Costco。跨產業來看，軟體業的 ROIC 遠高於航空運輸業。這些差異背後，正是策略選擇的力量。對於營利企業而言，卓越績效的終極衡量指標是長期股東價值的極大化——包含獲利能力（ROIC）與利潤成長兩大驅動力。然而，這個觀點也面臨利害關係人理論、委託代理問題、以及淨現值（NPV）折現思維的挑戰。",
-    m1_cards: [
-      { title: "績效差異的分解", desc: "產業效應 ≈ 20%：選擇哪個產業\n企業效應 ≈ 30–45%：如何競爭\n其他效應 ≈ 35–50%：總公司、景氣、不可解釋因素" },
-      { title: "微個案：Walmart vs. Target vs. Costco", desc: "1994–2008 年 ROIC 比較：Walmart 持續維持在 13–16%，Target 波動於 9–13%，Costco 則在 10–13% 間。三者同處零售業，績效差異主要來自各自的策略定位——Walmart 的「每日低價」策略透過極致的供應鏈效率與規模經濟，建立了難以複製的成本優勢。" }
-    ],
+    m1_wrap: "總結來說，企業效應是創造卓越績效的最主要動力。管理者必須將焦點放在如何建立獨特的競爭優勢，而非僅僅尋找一個避風港產業。",
     m1_terms: [
-      { front: "投入資本報酬率\nROIC", back: "Return on Invested Capital，衡量企業運用所投入資本創造利潤的效率，是判斷策略績效的核心指標。" },
-      { front: "產業效應\nIndustry Effects", back: "因所處產業結構特性（如進入障礙、競爭強度）而導致的企業間績效差異，約佔整體績效差異的 20%。" },
-      { front: "企業效應\nFirm Effects", back: "因企業自身策略選擇、資源配置與能力建構而導致的績效差異，約佔 30–45%，是策略管理的核心關注焦點。" }
+      {front:"投入資本報酬率 (ROIC)", back:"衡量企業運用所投入資本創造利潤的效率，是判斷策略績效的核心財務指標。"},
+      {front:"產業效應 (Industry Effects)", back:"因所處產業的結構特性（如進入障礙、競爭強度）而導致的績效差異，約佔 20%。"},
+      {front:"企業效應 (Firm Effects)", back:"因企業自身策略選擇、資源配置與能力建構而導致的績效差異，約佔 30–45%。"},
+      {front:"股東價值極大化", back:"傳統觀點認為營利企業的終極目標，主要由獲利能力與利潤成長所驅動。"}
     ],
     m1_q: [
-      { q: "研究顯示，企業績效差異中「企業效應」約佔多少比例？", opts: ["約 10%","約 30–45%","約 60%","約 80%"], ans: 1, exp: "企業效應（Firm Effects）約佔績效差異的 30–45%，顯示企業自身策略選擇是績效的關鍵驅動力。" },
-      { q: "以下哪項最能解釋同產業中不同企業的績效差異？", opts: ["純粹運氣","產業結構","企業的策略選擇與能力","政府政策"], ans: 2, exp: "雖然產業結構有影響（約20%），但企業自身的策略選擇與能力建構（約30-45%）是解釋同產業內績效差異的最大因素。" },
-      { q: "Walmart 長期維持高 ROIC 的核心原因是什麼？", opts: ["品牌溢價策略","極致供應鏈效率與規模經濟","高端客群定位","技術壟斷"], ans: 1, exp: "Walmart 透過「每日低價」策略，以極致的供應鏈管理與採購規模經濟，建立了持久的成本領導優勢。" },
-      { q: "「產業效應」約佔企業績效差異的多少？", opts: ["約 5%","約 20%","約 50%","約 70%"], ans: 1, exp: "產業效應約佔 20%，說明「選對產業」有其重要性，但並非決定性因素。" },
-      { q: "對營利企業而言，卓越績效的終極衡量標準是什麼？", opts: ["市場佔有率最大化","長期股東價值極大化","員工滿意度","社會責任評分"], ans: 1, exp: "傳統觀點認為營利企業的終極目標是長期股東價值極大化，由獲利能力（ROIC）與利潤成長共同驅動。" },
-      { q: "以下哪項不是挑戰「股東價值極大化」觀點的理論？", opts: ["利害關係人理論","委託代理問題","淨現值折現","波特五力模型"], ans: 3, exp: "波特五力模型是分析產業結構的工具，而非挑戰股東價值觀點的理論。" },
-      { q: "跨產業 ROIC 比較中，哪個產業通常報酬率最高？", opts: ["航空運輸業","電信服務業","軟體業","藥品業"], ans: 2, exp: "軟體業因高毛利、低資本密集度，ROIC 通常遠高於航空運輸等資本密集型產業。" },
-      { q: "「其他效應」（約 35–50%）包含以下哪些因素？", opts: ["僅指總公司效應","總公司效應、年度景氣、無法解釋的變異","僅指不可解釋因素","僅指政治風險"], ans: 1, exp: "其他效應涵蓋總公司（母公司）效應、年度景氣波動、以及研究中無法歸因的殘差變異。" }
+      {q:"研究顯示，企業績效差異中「企業效應」約佔多少比例？", opts:["約 10%","約 30–45%","約 60%","約 80%"], ans:1, exp:"企業效應約佔績效差異的 30–45%，顯示企業自身的策略選擇才是績效的關鍵驅動力。"},
+      {q:"以下哪項最能解釋同產業中不同企業的績效差異？", opts:["產業結構","純粹運氣","企業的策略選擇與能力","政府政策"], ans:2, exp:"雖然產業結構有影響(約20%)，但企業自身的策略與能力(約30-45%)是解釋同業績效差異的最大因素。"},
+      {q:"Walmart 長期維持高 ROIC 的核心原因是什麼？", opts:["技術壟斷","高端客群定位","極致供應鏈效率與規模經濟","品牌溢價策略"], ans:2, exp:"Walmart 透過極致的供應鏈管理與採購規模經濟，建立了持久的成本領導優勢。"},
+      {q:"對營利企業而言，傳統觀點認為卓越績效的終極衡量標準是什麼？", opts:["市場佔有率最大化","長期股東價值極大化","員工滿意度","社會責任評分"], ans:1, exp:"傳統觀點認為營利企業的終極目標是長期股東價值極大化。"}
     ],
 
-    // M2
-    m2_nav: "2. 策略的定義與本質",
-    m2_title: "策略的定義與本質：策略是什麼、不是什麼",
-    m2_p1: "「策略」一詞源自希臘文 strategia，意為「將軍的藝術」。孫子在《孫子兵法》中寫道：「兵者，國之大事，死生之地，存亡之道，不可不察也。」策略的概念最初來自軍事領域，其核心是區分「策略」與「戰術」——策略關乎贏得戰爭的全局部署，戰術則是贏得個別戰役的具體行動。",
-    m2_p2: "「策略不是詳細的計畫或指令程序，而是為個人或組織的行動與決策賦予一致性與方向的統一主題。策略不是把事情做得更好，而是做不同的事。」",
-    m2_p3: "Alfred Chandler（1962）將策略定義為「確定企業的基本長期目標，並採取行動方針與配置必要資源以達成這些目標」。Richard Rumelt 則簡潔地定義為「對重要挑戰的一致性回應」。值得強調的是：策略不等於追逐每一分利潤、不等於營運效能（如 ERP、標竿學習、六標準差——這些是「必要但不充分」的條件），也不等於詳細的五年計畫。策略的本質在於做出不可逆轉的長期承諾，追求生存、成功、卓越績效與永續經營。",
-    m2_cards: [
-      { title: "策略 vs. 戰術", desc: "策略（Strategy）：全局部署，贏得戰爭\n戰術（Tactics）：具體行動，贏得戰役\n策略決策的三大特徵：重要性、重大資源承諾、不可輕易逆轉" },
-      { title: "策略不是什麼", desc: "✗ 不是詳細的計畫或指令\n✗ 不是追逐每一分利潤\n✗ 不是營運效能（ERP、六標準差等）\n✓ 是賦予行動一致性的統一主題\n✓ 是做不同的事，而非把事做得更好" }
+    m2_nav: "2. 策略的定義與本質", m2_title: "策略的定義與本質",
+    m2_hl: "策略 vs. 戰術、營運效能、不可逆的承諾",
+    m2_p: [
+      "「策略」一詞源自希臘文 strategia，意為「將軍的藝術」。在軍事領域中，策略（Strategy）關乎贏得戰爭的全局部署與資源調配；而戰術（Tactics）則是為了贏得個別戰役所採取的具體行動。套用在商業上，策略不是詳細的指令清單，而是一個「為個人或組織的行動與決策，賦予一致性與方向的統一主題」。",
+      "當代策略大師 Michael Porter 曾明確指出：「策略不是營運效能（Operational Effectiveness）。」導入 ERP 系統、標竿學習或推行六標準差，這些是為了把相同的事情做得比別人好，屬於必要但不充分的生存條件。策略的本質在於「做不同的事」，或是「以不同的方式做相同的事」，藉此創造出獨特且具差異化的市場定位。",
+      "策略決策通常具備三大特徵：重要性、涉及重大的資源承諾、以及不可輕易逆轉。它代表著企業決定將有限的資源押注在哪個方向。因此，策略不等於追逐短期的每一分利潤，也不等於僵化的五年計畫，它是一種對於未來競爭優勢的長期承諾。"
     ],
+    m2_wrap: "策略是賦予組織行動一致性的統一主題。記住，把事情做得更好是營運效能；做與競爭者不同的事，才是真正的策略。",
     m2_terms: [
-      { front: "策略 Strategy", back: "為個人或組織的行動與決策賦予一致性與方向的統一主題，涉及長期目標設定、資源配置與不可逆承諾。" },
-      { front: "戰術 Tactics", back: "為贏得個別戰役（具體情境）而採取的特定行動方案，與策略的全局性部署相對。" },
-      { front: "營運效能\nOperational Effectiveness", back: "在相同活動上比競爭者做得更好（如品質、速度、效率）。Porter 指出這是必要條件但非策略本身——策略是做「不同的」活動。" }
+      {front:"策略 (Strategy)", back:"為組織行動賦予一致性與方向的統一主題，涉及長期目標與不可逆的資源承諾。"},
+      {front:"戰術 (Tactics)", back:"為贏得個別戰役（具體情境）而採取的特定行動方案，屬於策略下的執行層面。"},
+      {front:"營運效能 (Operational Effectiveness)", back:"在相同活動上比競爭者做得更好（如品質、速度）。這是必要條件但並非策略本身。"},
+      {front:"競爭優勢", back:"企業能夠持續創造比競爭對手更高經濟價值的狀態或能力。"}
     ],
     m2_q: [
-      { q: "「Strategy」一詞源自哪種語言？", opts: ["拉丁文","希臘文","阿拉伯文","梵文"], ans: 1, exp: "Strategy 源自希臘文 strategia，意為「將軍的藝術」（generalship）。" },
-      { q: "孫子兵法中，「兵者，國之大事」強調的核心概念是什麼？", opts: ["戰術的細節","策略研究不可忽略","軍事裝備的重要性","情報蒐集"], ans: 1, exp: "孫子強調策略是組織的「大事」，關乎生死存亡，其研究不可忽視。" },
-      { q: "以下哪項最符合策略的本質？", opts: ["詳細的五年營運計畫","賦予行動一致性與方向的統一主題","六標準差品質管理","每日績效指標追蹤"], ans: 1, exp: "策略是統一主題（unifying theme），為組織的所有行動與決策提供一致的方向。" },
-      { q: "Chandler（1962）的策略定義強調哪三個要素？", opts: ["人才、技術、資金","長期目標、行動方針、資源配置","市場、產品、價格","組織、文化、領導"], ans: 1, exp: "Chandler 定義策略為確定基本長期目標、採取行動方針、配置必要資源以達成目標。" },
-      { q: "以下哪項屬於「營運效能」而非「策略」？", opts: ["進入新市場","導入 ERP 系統","建立獨特定位","重新定義產業規則"], ans: 1, exp: "ERP 是提升營運效能的工具，屬於「把事做得更好」，而非策略層次的「做不同的事」。" },
-      { q: "策略決策的三大特徵不包含以下哪項？", opts: ["重要性","重大資源承諾","不可輕易逆轉","每日可調整"], ans: 3, exp: "策略決策具備重要性、涉及重大資源承諾、且不可輕易逆轉。「每日可調整」恰好與策略的不可逆性相反。" },
-      { q: "Richard Rumelt 如何定義策略？", opts: ["詳細的資源配置計畫","對重要挑戰的一致性回應","最大化短期利潤的行動","模仿競爭者的最佳實務"], ans: 1, exp: "Rumelt 將策略簡潔定義為「對重要挑戰的一致性回應」（a cohesive response to an important challenge）。" },
-      { q: "「策略是做不同的事」這一觀點最接近哪位學者的主張？", opts: ["Chandler","Mintzberg","Porter","Rumelt"], ans: 2, exp: "Porter 在〈What Is Strategy?〉一文中明確區分策略（做不同的活動）與營運效能（在相同活動上做得更好）。" }
+      {q:"以下哪項最符合策略的本質？", opts:["詳細的五年營運計畫","六標準差品質管理","賦予行動一致性與方向的統一主題","每日績效指標追蹤"], ans:2, exp:"策略是統一主題(unifying theme)，為組織的所有行動提供一致的方向。"},
+      {q:"策略決策的三大特徵不包含以下哪項？", opts:["重要性","重大資源承諾","每日可彈性調整","不可輕易逆轉"], ans:2, exp:"策略決策涉及重大資源承諾且不可輕易逆轉。「每日可彈性調整」違反了其不可逆的特性。"},
+      {q:"以下哪項屬於「營運效能」而非「策略」？", opts:["導入 ERP 系統以提升結帳速度","建立獨特的品牌定位","開創無人涉足的藍海市場","改變產業的獲利遊戲規則"], ans:0, exp:"ERP 系統是提升營運效能的工具，屬於「把事做得更好」，而非策略層次的「做不同的事」。"},
+      {q:"Porter 認為「策略」的核心精神是什麼？", opts:["比對手更努力工作","模仿最佳實務","做不同的事或以不同方式做事","追逐每一筆可能的訂單"], ans:2, exp:"Porter 強調策略是創造獨特且具差異化的定位，涉及一組不同的活動。"}
     ],
 
-    // M3
-    m3_nav: "3. 策略分析架構",
-    m3_title: "策略分析的基本架構：連結企業與環境",
-    m3_p1: "Grant 提出的基本分析架構將策略視為「企業」與「產業環境」之間的連結。企業端包含三大要素：目標與價值觀、資源與能力、組織結構與制度。產業環境端則由競爭者、顧客、供應商構成。策略的任務就是決定企業如何在環境中部署資源，以滿足其長期目標。",
-    m3_p2: "「策略是創造一個獨特且具差異化的定位，涉及一組不同的活動。關鍵在於這些活動如何彼此契合，形成一個一致且相互強化的系統。」— Michael Porter",
-    m3_p3: "「策略契合」（Strategic Fit）是這一架構的核心概念，包含三個層次：外部契合（策略與外部環境的一致性）、內部契合（策略各要素之間的一致性）、以及動態契合（策略隨時間與互動的調適）。Nokia 的衰落便是外部契合失敗的典型案例——其策略未能因應智慧型手機崛起的環境變遷。Grant 同時指出傳統 SWOT 分析的侷限：將內部因素區分為「優勢」與「劣勢」、外部因素區分為「機會」與「威脅」過於武斷，不如採用更簡潔的「內部 vs. 外部」二維分類。",
-    m3_timeline: [
-      { title: "外部環境分析（Outside-in）", desc: "由外而內：從宏觀環境（政治、經濟、社會、科技）到產業層次（顧客、供應商、競爭者、互補者），辨識機會與威脅。" },
-      { title: "內部條件分析（Inside-out）", desc: "由內而外：從企業層次（目標、資源與能力、組織結構）到企業內部層次（制度與管理流程、例行慣例），辨識優勢與弱點。" },
-      { title: "策略契合的追求", desc: "策略必須同時達成外部契合（回應環境）、內部契合（各活動一致）與動態契合（隨時調適），三者缺一不可。" }
+    m3_nav: "3. 策略分析架構", m3_title: "策略分析的基本架構",
+    m3_hl: "外部契合 (External Fit)、內部契合 (Internal Fit)、活動系統 (Activity System)",
+    m3_p: [
+      "策略分析的核心任務，在於將「企業內部條件」與「外部產業環境」建立有效的連結。由外而內（Outside-in）的分析著眼於宏觀的 PEST 環境以及產業內的競爭者、顧客與供應商，以辨識機會與威脅；由內而外（Inside-out）的分析則檢視企業的目標、資源、能力與組織結構，以確立自身的優勢與劣勢。",
+      "在這個分析架構中，最核心的概念是「策略契合」（Strategic Fit）。一個卓越的策略必須同時達成三個層次的契合：第一是外部契合，策略必須能有效回應外部環境的變化；第二是內部契合，企業內部的各項活動必須彼此一致且相互強化；第三是動態契合，策略必須能隨著時間的推移與競爭互動進行調適。Nokia 昔日在手機市場的敗局，正是因為未能達成外部契合（忽視智慧型手機的環境變遷）。",
+      "以歐洲的 Ryanair 為例，它完美詮釋了 Porter 的「活動系統」概念。Ryanair 將自己定位為歐洲最低成本航空公司。為了支撐這個定位，它採用單一機型（Boeing 737）、點對點航線、次要機場、不提供免費餐飲、僅限網路直銷。這些活動環環相扣，形成了一個高度契合且競爭者難以模仿的系統，這正是其競爭優勢的來源。"
     ],
-    m3_cards: [
-      { title: "微個案：Ryanair 的活動系統", desc: "Ryanair 是 Porter「活動系統」概念的經典範例。其策略定位為歐洲最低成本航空公司，服務預算敏感旅客。這個定位由一組相互強化的活動支撐：僅使用 Boeing 737 機型（降低維護與訓練成本）、點對點航線（無轉機複雜度）、次要機場（較低降落費）、25 分鐘地面週轉（提高飛機利用率）、無附加服務（降低人力需求）、僅網路直銷（省去通路佣金）、員工多工彈性（降低人事成本）。這些活動環環相扣，任何單一活動都難以被模仿——競爭優勢來自整個系統的「契合」。" }
-    ],
+    m3_wrap: "策略不是孤立的決策，而是一組相互強化的活動系統。唯有內外兼顧並達成高度的策略契合，企業才能建立難以撼動的競爭護城河。",
     m3_terms: [
-      { front: "策略契合\nStrategic Fit", back: "策略與外部環境的一致性（外部契合）、策略內部各要素的一致性（內部契合）、以及隨時間演變的動態調適（動態契合）。" },
-      { front: "活動系統\nActivity System", back: "Porter 提出的概念：策略的本質是一組相互關聯、彼此強化的活動，形成一致的定位。競爭優勢來自活動間的「契合」而非單一活動。" },
-      { front: "權變理論\nContingency Theory", back: "主張不存在單一最佳的組織設計或管理方式，最適方法取決於組織所處環境的特性。策略契合是權變理論的一個核心組成。" }
+      {front:"策略契合 (Strategic Fit)", back:"策略與外部環境的一致性、內部各要素的一致性，以及隨時間演變的動態調適。"},
+      {front:"活動系統 (Activity System)", back:"Porter 提出的概念：策略是一組相互關聯、彼此強化的活動。優勢來自活動間的「契合」。"},
+      {front:"由外而內 (Outside-in)", back:"從宏觀環境與產業結構出發，分析外部的機會與威脅的策略視角。"},
+      {front:"由內而外 (Inside-out)", back:"從企業核心資源、能力與組織結構出發，分析內部優勢的策略視角。"}
     ],
     m3_q: [
-      { q: "Grant 的基本策略分析架構中，策略連結的兩端是什麼？", opts: ["股東與管理者","企業與產業環境","供應商與顧客","政府與市場"], ans: 1, exp: "Grant 的架構將策略視為「企業」（目標、資源、結構）與「產業環境」（競爭者、顧客、供應商）之間的連結。" },
-      { q: "策略契合（Strategic Fit）包含哪三個層次？", opts: ["成本、品質、速度","外部契合、內部契合、動態契合","策略、戰術、營運","產品、市場、技術"], ans: 1, exp: "策略契合涵蓋外部契合（與環境一致）、內部契合（活動間一致）與動態契合（隨時間調適）。" },
-      { q: "Nokia 的衰落主要歸因於哪種策略契合的失敗？", opts: ["內部契合","外部契合","動態契合","以上皆是"], ans: 1, exp: "Nokia 的策略未能回應智慧型手機崛起這一重大外部環境變遷，屬於外部契合的失敗。" },
-      { q: "Ryanair 活動系統中，以下哪項不是其核心活動？", opts: ["僅使用 Boeing 737","商務艙服務","次要機場","網路直銷"], ans: 1, exp: "Ryanair 採單一艙等、無商務艙，這正是其低成本策略的一環。商務艙服務與其策略定位相矛盾。" },
-      { q: "Grant 認為 SWOT 分析的主要侷限是什麼？", opts: ["過於複雜","將因素分為四類過於武斷","缺乏數據支持","僅適用於大企業"], ans: 1, exp: "Grant 指出將因素區分為優勢/劣勢/機會/威脅是武斷的——同一因素可能同時是優勢也是劣勢。" },
-      { q: "Porter 所謂「活動系統」的競爭優勢來源是什麼？", opts: ["單一核心技術","活動間的契合與相互強化","大量資本投入","品牌知名度"], ans: 1, exp: "Porter 強調競爭優勢不是來自單一活動，而是多項活動彼此契合、相互強化所形成的整體系統。" },
-      { q: "「Outside-in」分析的起點是什麼？", opts: ["企業的核心能力","宏觀環境與產業結構","內部管理流程","財務報表"], ans: 1, exp: "Outside-in 分析由外而內，從宏觀環境（PEST）與產業層次開始，再導向企業應如何回應。" },
-      { q: "權變理論的核心主張是什麼？", opts: ["存在一種最佳管理方式","最適方式取決於環境特性","所有組織應採相同結構","策略無需因應環境變化"], ans: 1, exp: "權變理論主張不存在放諸四海皆準的最佳方式，組織設計與管理方法應依環境特性而調整。" }
+      {q:"策略契合（Strategic Fit）包含哪三個層次？", opts:["外部契合、內部契合、動態契合","成本、品質、速度","產品、市場、技術","高階、中階、基層契合"], ans:0, exp:"策略契合涵蓋外部契合(與環境一致)、內部契合(活動間一致)與動態契合(隨時間調適)。"},
+      {q:"Nokia 的衰落主要歸因於哪種策略契合的失敗？", opts:["內部契合","外部契合","組織契合","財務契合"], ans:1, exp:"Nokia 的策略未能回應智慧型手機崛起這一重大外部環境變遷，屬於外部契合的失敗。"},
+      {q:"Ryanair 活動系統中，以下哪項「不是」其核心活動？", opts:["使用次要機場","僅提供網路直銷","提供豪華商務艙服務","單一機型降低維護成本"], ans:2, exp:"Ryanair 採單一艙等、無商務艙，這正是其低成本策略的一環。商務艙與其定位矛盾。"},
+      {q:"Porter 所謂「活動系統」的競爭優勢來源是什麼？", opts:["單一核心的專利技術","大量資本無限制的投入","強大的政府公關能力","各項活動間的契合與相互強化"], ans:3, exp:"競爭優勢不是來自單一活動，而是多項活動彼此契合、相互強化所形成的整體系統，讓對手難以模仿。"}
     ],
 
-    // M4
-    m4_nav: "4. 企業策略與事業策略",
-    m4_title: "企業策略與事業策略：在哪裡競爭、如何競爭",
-    m4_p1: "策略選擇可提煉為兩個根本問題：「在哪裡競爭？」（Where to compete?）與「如何競爭？」（How to compete?）。前者對應企業策略（Corporate Strategy），決定企業的經營範疇——包含多角化、垂直整合、併購與新事業，以及資源在不同事業間的配置。後者對應事業策略（Business Strategy），決定企業如何在特定產業中建立競爭優勢。",
-    m4_p2: "「策略既關乎『為今日而競爭』，也關乎『為明日而競爭』。前者是定位（Positioning），後者是方向（Direction）。」",
-    m4_p3: "在大型企業中，策略存在於三個層級：總部負責企業策略（Where），事業單位負責事業策略（How），功能部門負責功能策略（How to implement）。策略的靜態面描述當前定位（產品市場範疇、地理範疇、垂直範疇、競爭優勢基礎），動態面則關注未來方向（願景、使命、績效目標、發展路徑）。企業策略的具體組態包含：價值鏈整合（垂直）、多角化（水平）、地理擴張（國際化）。而策略創新——建立新商業模式、重新定義競爭規則——則是突破既有產業框架的關鍵。",
-    m4_cards: [
-      { title: "策略的雙重維度", desc: "靜態面（定位）：我們在哪裡競爭？如何競爭？\n動態面（方向）：我們想成為什麼？想達成什麼？如何到達？\n→ 調和這兩個維度（Derek Abell 所謂的「雙重策略」）是策略管理的核心挑戰。" },
-      { title: "微個案：TSMC 的策略創新", desc: "1987 年張忠謀創立台積電時，半導體業通行的是 IDM（整合元件製造）模式——從設計到製造一手包辦。台積電開創了「純晶圓代工」（Pure-play Foundry）模式，承諾永不與客戶競爭，專注製造卓越。這一策略創新重新定義了整個半導體產業的競爭規則：它催生了 fabless（無晶圓廠）設計公司生態系（如 NVIDIA、Qualcomm、MediaTek），使設計與製造分離成為產業常態。到 2024 年，台積電佔全球純代工市場約 64%，服務超過 530 家客戶、製造逾 12,000 種產品。其成功的三大支柱——技術領先、製造卓越、客戶信任——形成了一個高度契合的活動系統，使競爭者（包括 Samsung 與 Intel）難以撼動其領導地位。" }
+    m4_nav: "4. 企業與事業策略", m4_title: "企業策略與事業策略",
+    m4_hl: "Where to compete, How to win, 策略創新, 晶圓代工模式",
+    m4_p: [
+      "策略選擇可以被提煉為兩個根本問題：「在哪裡競爭？」（Where to compete?）與「如何競爭？」（How to compete?）。前者對應的是「企業策略」（Corporate Strategy），由總部負責，決定企業的經營範疇——包含是否多角化、垂直整合、跨國併購以及新事業的進入。後者對應的是「事業策略」（Business Strategy），由事業單位主管負責，決定企業如何在特定的產業中建立競爭優勢（如成本領導或差異化）。",
+      "Derek Abell 曾提出策略的「雙重維度」：策略既關乎『為今日而競爭』（靜態的市場定位），也關乎『為明日而競爭』（動態的未來發展方向）。企業不僅要優化當前的價值鏈，更需要透過「策略創新」來突破既有的產業框架，重新定義遊戲規則。",
+      "台積電 (TSMC) 的崛起是策略創新的經典微個案。在 1980 年代，半導體業通行的是設計到製造一手包辦的 IDM 模式。台積電開創了「純晶圓代工」模式，承諾永不與客戶競爭。這個「不做什麼」的策略選擇，催生了無晶圓廠（Fabless）的龐大生態系。台積電透過技術領先、製造卓越與客戶信任三大支柱，在「如何競爭」上築起了極高的壁壘，最終成為全球半導體產業的核心樞紐。"
     ],
+    m4_wrap: "企業策略決定戰場，事業策略決定如何打贏。唯有透過策略創新重新定義規則，才能創造出如台積電般難以超越的長期價值。",
     m4_terms: [
-      { front: "企業策略\nCorporate Strategy", back: "決定企業的經營範疇——在哪些產業與市場中競爭。包含多角化、垂直整合、併購、新事業進入、以及事業間資源配置等決策。" },
-      { front: "事業策略\nBusiness Strategy", back: "決定企業如何在特定產業或市場中競爭，以建立競爭優勢。又稱競爭策略（Competitive Strategy），是各事業單位主管的首要職責。" },
-      { front: "策略創新\nStrategic Innovation", back: "透過建立新商業模式或重新定義產業競爭規則，在既有產業中開創新的價值空間。如 TSMC 的晶圓代工模式顛覆了 IDM 常態。" }
+      {front:"企業策略 (Corporate Strategy)", back:"回答「在哪裡競爭」，決定企業的經營範疇(多角化、垂直整合、併購等)。"},
+      {front:"事業策略 (Business Strategy)", back:"回答「如何競爭」，決定企業如何在特定市場中建立競爭優勢(又稱競爭策略)。"},
+      {front:"功能策略 (Functional Strategy)", back:"回答「如何實施」，是行銷、財務、人資等部門支援事業策略的執行層策略。"},
+      {front:"策略創新 (Strategic Innovation)", back:"建立新商業模式或重新定義產業競爭規則，開創新的價值空間(如台積電純代工模式)。"}
     ],
     m4_q: [
-      { q: "「在哪裡競爭？」對應的是哪個策略層次？", opts: ["功能策略","事業策略","企業策略","個人策略"], ans: 2, exp: "「Where to compete?」對應企業策略（Corporate Strategy），決定企業的產業選擇與經營範疇。" },
-      { q: "台積電開創的商業模式稱為什麼？", opts: ["IDM 模式","純晶圓代工模式","Fabless 模式","ODM 模式"], ans: 1, exp: "台積電開創「純晶圓代工」（Pure-play Foundry）模式，專注製造、不設計自有產品、不與客戶競爭。" },
-      { q: "台積電成功的三大支柱不包含以下哪項？", opts: ["技術領先","自有品牌晶片","製造卓越","客戶信任"], ans: 1, exp: "台積電的三大支柱是技術領先、製造卓越、客戶信任。它承諾不設計自有品牌晶片，以維護客戶信任。" },
-      { q: "Derek Abell 所謂的「雙重策略」指的是什麼？", opts: ["成本領導加差異化","同時經營兩個產業","調和定位（為今日競爭）與方向（為明日競爭）","國內外同步擴張"], ans: 2, exp: "Abell 的「雙重策略」指企業必須同時管理當前定位（靜態面）與未來發展方向（動態面）。" },
-      { q: "以下哪項屬於企業策略的組態選擇？", opts: ["價格策略","促銷組合","垂直整合","品質管理"], ans: 2, exp: "垂直整合（Value Chain）、多角化（Diversification）、國際化（Internationalization）都是企業策略組態的選擇。" },
-      { q: "Fabless 模式的企業主要做什麼？", opts: ["只負責製造","只負責設計，外包製造","設計與製造全包","只做品牌行銷"], ans: 1, exp: "Fabless 公司專注晶片設計，將製造外包給如台積電這樣的晶圓代工廠。如 NVIDIA、Qualcomm、MediaTek。" },
-      { q: "功能策略的核心問題是什麼？", opts: ["在哪裡競爭","如何競爭","如何實施事業策略","如何設定願景"], ans: 2, exp: "功能策略（Functional Strategy）回答「如何實施事業策略」，是行銷、財務、人資、研發等部門的執行層策略。" },
-      { q: "策略創新的本質是什麼？", opts: ["改善既有流程效率","建立新商業模式或重新定義競爭規則","降低產品成本","增加廣告支出"], ans: 1, exp: "策略創新不是漸進式改善，而是從根本上建立新商業模式或重新定義產業的競爭遊戲規則。" }
+      {q:"「在哪裡競爭？」(Where to compete) 對應的是哪個策略層次？", opts:["功能策略","事業策略","企業策略","行銷策略"], ans:2, exp:"「Where to compete?」對應企業策略，決定企業的產業選擇與經營範疇。"},
+      {q:"台積電開創並顛覆半導體產業的商業模式稱為什麼？", opts:["純晶圓代工模式","IDM 整合製造模式","B2C 零售模式","ODM 代工設計模式"], ans:0, exp:"台積電開創「純晶圓代工」模式，專注製造、不設計自有產品、不與客戶競爭。"},
+      {q:"台積電成功的三大支柱「不包含」以下哪項？", opts:["技術領先","自有品牌晶片銷售","製造卓越","客戶信任"], ans:1, exp:"台積電承諾不設計自有品牌晶片，以此來維護客戶信任，這是其策略的核心承諾。"},
+      {q:"事業策略 (Business Strategy) 的核心任務是什麼？", opts:["決定公司要不要跨足餐飲業","決定研發部門的年度預算","在特定產業中建立競爭優勢 (How to win)","規劃全公司的員工旅遊"], ans:2, exp:"事業策略負責決定企業如何在特定的產業或市場中競爭，以建立可持續的競爭優勢。"}
     ],
 
-    // M5
-    m5_nav: "5. 策略的形成過程",
-    m5_title: "策略的形成過程：設計、湧現與分析的角色",
-    m5_p1: "策略究竟如何形成？Mintzberg 區分了三種策略：意圖策略（Intended Strategy，管理者心中構想的）、實現策略（Realized Strategy，實際被執行的）、以及湧現策略（Emergent Strategy，從組織複雜過程中自然浮現的）。他指出，僅有 10–30% 的意圖策略最終被實現——實現策略的主要決定因素是湧現策略。",
-    m5_p2: "「就算策略事後看起來再怎麼天才，Honda 的經理人在市場最終給他們指明正確方向之前，幾乎犯了所有能犯的錯誤。」— Henry Mintzberg",
-    m5_p3: "Honda 進入美國機車市場的經典案例是這場辯論的戰場。波士頓顧問公司（BCG）將 Honda 的成功歸因於深思熟慮的規模經濟策略與成本領導；但 Pascale 透過訪談揭示了截然不同的故事——Honda 初期專注大型機車卻屢遭挫敗，最終是 Super Cub 50cc 小型機車意外受到歡迎，Honda 才被迫調整方向。在實務中，策略制定結合了理性設計與彈性應變，Grant 稱之為「計畫性湧現」（Planned Emergence）。環境越動盪，策略越應偏向簡單規則與指導原則，而非詳細計畫。Apple 在 Steve Jobs 1997 年回歸時並無宏大計畫——Jobs 說：「我會等待下一個大事。」iPod、iPhone、iPad 的巨大成功不是預先設計的結果，而是洞察力、能力與回應環境的產物。",
-    m5_cards: [
-      { title: "微個案：Honda 進入美國機車市場", desc: "1959 年，Honda 派遣川島喜八郎率團隊赴美，目標是以大型機車（250cc、305cc）搶佔市場。然而，經銷商不願接受無名品牌，好不容易賣出數百台後，引擎故障、離合器問題、漏油等品質災難幾乎讓 Honda 破產。與此同時，Honda 團隊自己騎著 50cc Super Cub 小機車在洛杉磯跑業務，引發路人好奇與詢問。Sears、Montgomery Ward 等量販店主動要求銷售，但 Honda 起初拒絕——擔心破壞其「硬漢機車」形象。在困境逼迫下，Honda 終於轉向小型機車市場，搭配經典的「You Meet the Nicest People on a Honda」廣告，開創了全新的休閒機車市場。\n\n這個案例的策略啟示：BCG 事後將其詮釋為精密的成本領導策略（設計學派），Mintzberg 則視之為典型的湧現策略。真相介於兩者之間——Honda 具備堅實的製造能力（設計面），但成功的市場定位是環境逼迫下的適應（湧現面）。" },
-      { title: "計畫性湧現與簡單規則", desc: "Grant 主張實務中的策略制定是「計畫性湧現」：總部設定方向（願景、使命、績效目標），事業單位在此框架內靈活調適。環境越動盪不定，策略越應以指導原則取代詳細計畫。\n例：Lego 用簡單規則評估新產品——「有 Lego 的樣子嗎？」「孩子能邊玩邊學嗎？」「能激發創造力嗎？」\n例：Southwest Airlines 的策略濃縮為一句話：「以與開車成本相當的票價，滿足顧客的短途旅行需求。」" }
+    m5_nav: "5. 策略的形成過程", m5_title: "策略的形成過程",
+    m5_hl: "意圖策略、湧現策略 (Emergent Strategy)、計畫性湧現",
+    m5_p: [
+      "策略究竟是高階主管在會議室裡精心設計出來的，還是從組織基層的日常混亂中自然演化而來的？Henry Mintzberg 將策略分為三類：高層構想的「意圖策略」、實際被執行的「實現策略」，以及從組織複雜互動中浮現的「湧現策略」。研究指出，最初的意圖策略僅有 10%–30% 會被真正實現，大部分的成功其實是由湧現策略所驅動的。",
+      "Honda 進入美國機車市場的案例是這場辯論的經典。波士頓顧問公司(BCG)事後將 Honda 的成功歸功於深思熟慮的成本領導與規模經濟策略；但深入的訪談揭露，Honda 一開始主推大型機車卻遭遇慘敗，差點破產。最終是因為業務員自己騎乘的 50cc 小型機車意外引起美國民眾興趣，Honda 才被迫轉向，進而開創了休閒機車的龐大藍海。",
+      "因此，當代理論學者 Grant 主張實務上的策略制定應是「計畫性湧現」（Planned Emergence）。這意味著高階管理層負責設定清晰的方向、願景與指導原則（簡單規則），而將具體的執行與應變彈性交給事業單位。在環境越動盪的時代（如 Steve Jobs 回歸 Apple 時），策略越不該是厚重的五年計畫，而應該是敏銳的洞察力與對環境的快速適應。"
     ],
+    m5_wrap: "完美的紙上計畫敵不過市場的真實回饋。策略的形成必須結合理性的方向設計與充滿彈性的計畫性湧現，才能在動盪中存活並勝出。",
     m5_terms: [
-      { front: "湧現策略\nEmergent Strategy", back: "Mintzberg 提出：非經事先規劃，而是從組織日常決策的複雜過程中自然浮現的策略模式。與意圖策略相對。" },
-      { front: "計畫性湧現\nPlanned Emergence", back: "Grant 提出的概念：策略制定結合了自上而下的理性設計（設定方向與框架）與自下而上的彈性應變（因應環境變化的調適）。" },
-      { front: "意圖策略\nIntended Strategy", back: "管理團隊事先構想與規劃的策略。Mintzberg 指出僅有 10–30% 的意圖策略最終被實現，其餘成為未實現策略。" }
+      {front:"湧現策略 (Emergent Strategy)", back:"非經事先規劃，而是從組織日常決策的複雜過程中，為了適應環境而自然浮現的策略。"},
+      {front:"意圖策略 (Intended Strategy)", back:"管理團隊事先構想與理性規劃的策略。通常僅有少部分能完全按照計畫實現。"},
+      {front:"計畫性湧現 (Planned Emergence)", back:"結合由上而下的方向設定（理性設計）與由下而上的環境適應（湧現），保持戰略彈性。"},
+      {front:"簡單規則 (Simple Rules)", back:"在動盪環境中取代詳細計畫的指導原則(如Lego:這有樂高味嗎？能邊玩邊學嗎？)。"}
     ],
     m5_q: [
-      { q: "Mintzberg 指出，約有多少比例的意圖策略最終被實現？", opts: ["50–70%","80–90%","10–30%","100%"], ans: 2, exp: "Mintzberg 估計僅 10–30% 的意圖策略最終成為實現策略，顯示湧現策略的強大影響力。" },
-      { q: "Honda 美國機車案例中，最終帶來成功的產品是什麼？", opts: ["大型重型機車","250cc 與 305cc 機車","50cc Super Cub 小型機車","電動自行車"], ans: 2, exp: "Honda 最初目標是銷售大型機車，但最終是 50cc Super Cub 小型機車意外受歡迎，開創了休閒機車新市場。" },
-      { q: "BCG 如何詮釋 Honda 在美國的成功？", opts: ["純粹運氣","精密的成本領導與規模經濟策略","湧現策略的典型案例","政府補貼的結果"], ans: 1, exp: "BCG 將 Honda 的成功歸因於蓄意追求的全球策略——利用規模經濟與學習效果建立不可撼動的成本領導。" },
-      { q: "Grant 所謂「計畫性湧現」是什麼意思？", opts: ["完全放任不管","結合理性設計（設定方向）與彈性應變（因應環境）","僅依賴正式策略規劃","僅依賴直覺與創造力"], ans: 1, exp: "計畫性湧現結合自上而下的方向設定（設計面）與自下而上的環境適應（湧現面），是實務中最常見的策略制定方式。" },
-      { q: "Steve Jobs 1997 年回歸 Apple 時的策略是什麼？", opts: ["立即推出 iPhone","削減成本、精簡產品線、等待下一個大事","全面多角化","併購競爭對手"], ans: 1, exp: "Jobs 回歸初期的策略是削減成本、大幅精簡產品線，並表示「我會等待下一個大事」，後續的 iPod/iPhone/iPad 並非預先設計。" },
-      { q: "Lego 用什麼方式指導新產品決策？", opts: ["詳細的五年計畫","精密的財務模型","簡單規則（有 Lego 樣子嗎？能邊玩邊學嗎？）","外部顧問建議"], ans: 2, exp: "Lego 用一組簡單規則作為策略指導原則，這正是「動盪環境中以簡單規則取代詳細計畫」的實例。" },
-      { q: "「設計學派」與「湧現學派」的主要分歧是什麼？", opts: ["策略是否需要資源","策略制定應是理性分析的規劃過程，還是從組織過程中自然浮現","策略是否重要","企業是否需要目標"], ans: 1, exp: "設計學派主張策略應透過系統性分析與規劃產生；湧現學派認為策略是從組織日常決策中自然浮現的模式。" },
-      { q: "環境越動盪，策略制定應該越偏向什麼？", opts: ["越詳細的長期計畫","越多的正式流程","越簡單的規則與指導原則","越少的策略思考"], ans: 2, exp: "Grant 指出環境越不可預測，策略越應以簡單規則和指導原則取代詳細計畫，以保持彈性與回應能力。" }
+      {q:"Mintzberg 指出，約有多少比例的「意圖策略」最終會被真正實現？", opts:["50–70%","80–90%","10–30%","幾乎 100%"], ans:2, exp:"估計僅 10–30% 的意圖策略最終成為實現策略，顯示市場變數與湧現策略的強大影響力。"},
+      {q:"在 Honda 美國機車的真實案例中，最終為其帶來巨大成功的契機是什麼？", opts:["按計畫推銷的 305cc 大型重機","精密的 BCG 矩陣分析模型","意外受歡迎的 50cc 小型機車","龐大的政府補貼政策"], ans:2, exp:"Honda 原本主推大型機車卻失敗，是 50cc 輕型機車意外受歡迎，才迫使他們調整策略並獲利。"},
+      {q:"Grant 所謂的「計畫性湧現」意指為何？", opts:["完全放任基層員工自己決定","結合理性的方向設定與彈性的環境適應","僅依賴外部顧問的正式分析報告","高層制定精確到每一天的行動手冊"], ans:1, exp:"計畫性湧現是結合自上而下的框架設定與自下而上的環境調適，是實務上最有效的作法。"},
+      {q:"面對高度動盪且不可測的商業環境，企業的策略制定應該偏向什麼？", opts:["越詳細且僵化的長期預算計畫","建立簡單規則與清晰的指導原則","完全停止任何策略思考","模仿過去50年的成功經驗"], ans:1, exp:"環境越動盪，越應該以簡單規則(Simple Rules)與指導原則取代死板的計畫，以保持敏捷性。"}
     ],
 
-    // M6
-    m6_nav: "6. 外部資源",
-    m6_title: "延伸學習資源",
-    m6_desc: "精選與本單元主題相關的外部學習資源，涵蓋學術文章、影片、案例分析與產業報告。",
+    m6_nav: "6. 互動實驗室", m6_title: "策略分析互動實驗室", m6_desc: "透過互動圖表與模擬工具，深入探索策略與財務決策的核心概念。",
+    m7_nav: "7. 外部學習資源", m7_title: "外部學習資源", m7_desc: "精選與本單元主題相關的外部參考資源與學術文章。",
+    m8_nav: "8. 學習歷程分析", m8_title: "學習歷程分析",
 
-    // M7 Lab
-    mlab_nav: "7. 互動實驗室",
-    mlab_title: "策略分析互動實驗室",
-    mlab_desc: "透過互動圖表與模擬工具，深入探索策略分析的核心概念。",
-
-    date: "Version 2026.03.30",
-    copyright: "For Educational Use Only",
-    architect_label: "Architect:",
-    architect_name: "Prof. Shihmin Lo",
-    architect_url: "https://www.ibs.ncnu.edu.tw/index.php/faculty/tenured-professor/299-smlo"
+    date: "Version 2026.04.12 Final", copyright: "For Educational Use Only",
+    architect_label: "Architect:", architect_name: "Prof. Shihmin Lo", architect_url: "https://www.ibs.ncnu.edu.tw/index.php/faculty/tenured-professor/299-smlo"
   },
   en: {
-    title: "Superior Performance & Strategy",
-    subtitle: "SMMC · Interactive Learning Series",
-    nav_modules: "Modules",
-    nav_prev: "Previous",
-    nav_next: "Next",
-    key_terms: "Key Terms",
-    flip_prompt: "Click to flip",
-    audio_read: "Audio Guide",
-    quiz_title: "Module Quiz (Random 4 Questions)",
-    submit: "Submit",
-    retry: "Retry",
+    title: "Superior Performance & Strategy", subtitle: "SMMC · Interactive Learning Series",
+    nav_modules: "Modules", nav_prev: "Previous Theme", nav_next: "Next Theme",
+    hl_title: "Highlights / Keywords", dd_title: "Deep Dive", wrap_title: "Wrap-up",
+    key_terms: "Key Terms", flip_prompt: "Click to flip", audio_read: "Audio Guide",
+    quiz_title: "Module Quiz", submit: "Submit", retry: "Retry", next_btn: "Next Set",
     score: "Score", correct: "Correct", incorrect: "Incorrect", explanation: "Explanation",
-    analytics_title: "Learning Analytics",
-    analytics_desc: "Track your learning progress, interactions, and quiz performance",
-    analytics_form_title: "Student Information",
-    analytics_group: "Group", analytics_dept: "Department",
-    analytics_id: "Student ID", analytics_name: "Name",
-    analytics_dept_ph: "e.g. IBS3", analytics_id_ph: "e.g. 112212099", analytics_name_ph: "Enter your name",
-    analytics_export_csv: "Export CSV Record",
-    analytics_fill_required: "Complete all fields to unlock export",
+    analytics_title: "Learning Analytics", analytics_desc: "Track your learning progress, interactions, flashcard status, and quiz performance.",
+    analytics_form_title: "Student Information", analytics_group: "Group", analytics_dept: "Department",
+    analytics_id: "Student ID", analytics_name: "Name", analytics_export_csv: "Export CSV",
+    analytics_fill_required: "Complete all fields (Group, ID, Name) to unlock export",
+    analytics_export_success: "Export Successful!",
     group_options: ["G1","G2","G3","G4","G5","G6","G7","G8","G9","G10","G11","G12","Others"],
+    analytics_summary: "Progress Summary", analytics_details: "Module Details Breakdown",
     analytics_total_time: "Total Time", analytics_total_clicks: "Total Clicks",
-    analytics_overall_acc: "Overall Accuracy",
-    analytics_modules_completed: "Modules Completed",
-    analytics_module: "Module", analytics_time: "Time Spent",
-    analytics_clicks: "Clicks", analytics_acc: "Accuracy",
-    analytics_correct_ans_total: "Correct / Answered / Total",
-    analytics_no_data: "Not yet tested", analytics_sec: "s", analytics_times: "x",
-    analytics_status: "Status",
-    analytics_completed: "Completed",
-    analytics_in_progress: "In Progress",
-    analytics_not_started: "Not Started",
-    analytics_quiz_chart_title: "Quiz Performance by Module",
-    analytics_time_chart_title: "Time Distribution by Module",
-    analytics_saved: "💾 Learning progress auto-saved",
-    analytics_clear: "🗑 Clear Data",
-    analytics_clear_confirm: "Are you sure you want to clear all learning data? This cannot be undone.",
-    analytics_weakness_title: "⚠️ Weakness Analysis & Review Suggestions",
-    analytics_weakness_desc: "The following modules have accuracy below 75%. Review recommended:",
-    analytics_weakness_goto: "Go to Review →",
-    analytics_weakness_wrong: "Recently missed questions",
-    analytics_all_pass: "🎉 Excellent! All tested modules have accuracy above 75%. Keep it up!",
-    analytics_wrong_questions: "Wrong Questions",
+    analytics_overall_acc: "Overall Accuracy", analytics_overall_cards: "Flashcards Read",
+    analytics_module: "Module", analytics_time: "Time Spent", analytics_clicks: "Clicks",
+    analytics_cards: "Cards (Read/Total)", analytics_quiz: "Quiz (Correct/Total)",
+    analytics_no_data: "No data", analytics_status: "Status", analytics_completed: "Completed",
+    analytics_in_progress: "In Progress", analytics_not_started: "Not Started",
+    analytics_clear: "🗑 Clear Data", analytics_clear_confirm: "Clear all learning data? This cannot be undone.",
+    quiz_correct_fb: "Excellent! That's correct.", quiz_incorrect_fb: "Incorrect, let's review the explanation.",
+    lab_pie_title: "Performance Variance Decomposition", lab_pie_ind: "Industry Effects", lab_pie_firm: "Firm Effects", lab_pie_other: "Other Effects",
+    lab_line_title: "Retail Giants ROIC Trends (1994–2008)",
+    lab_level_title: "Strategy Hierarchy", lab_level_desc: "▲ Scope narrows top-down; details increase bottom-up",
+    lab_npv_title: "NPV (Net Present Value) Simulator", lab_npv_rate: "Discount Rate / Cost of Capital", lab_npv_init: "Initial Investment", lab_npv_cf: "Annual Cash Flow (for 4 Years)",
+    lab_npv_est: "Project Estimated NPV", lab_npv_good: "✔ NPV > 0, project creates value. Advised to invest.", lab_npv_bad: "✘ NPV < 0, project destroys value. Advised to reject.",
+    
+    m0_nav: "0. Executive Summary", m0_title: "Executive Summary: Nature of Strategy", 
+    m0_hl: "Superior Performance, Competitive Advantage, Firm Effects, Value Maximization",
+    m0_p: [
+      "Strategy is the core means by which organizations or individuals pursue superior performance and sustainable operations in a turbulent and competitive environment. In today's era of globalization and rapid technological change, clear strategic direction is more crucial than ever to navigate uncertainty. This module systematically deconstructs the definition, framework, formation, and application of strategy.",
+      "Empirical research shows that only about 20% of a firm's performance variance comes from industry structure (where to play), while 30% to 45% stems from firm effects—the strategic choices and unique capabilities built by the firm itself. This explains why Walmart consistently outperforms Target and Costco in the same industry, or why TSMC dominates global foundries.",
+      "In the following modules, we will explore the military origins of strategy, learn to balance internal resources with external environments (strategic fit), and distinguish corporate strategy from business strategy. Using objective data and classic micro-cases, we will build a rigorous, consulting-grade framework for strategic thinking."
+    ],
+    m0_wrap: "Understanding the essence of strategy is the first step toward competitive advantage. It's not just about planning, but making irreversible commitments. Get ready to dive into the true sources of superior performance.",
 
-    m0_nav: "0. Overview",
-    m0_title: "Superior Performance & the Nature of Strategy",
-    m0_intro: "Strategy is the key to achieving superior organizational performance. Based on Grant's Chapter 1 and Prof. Lo's lecture notes, this module systematically deconstructs the definition, analytical framework, formation process, and practical applications of strategy, using classic micro-cases from TSMC, Ryanair, and Honda.",
-    m0_why: "Why Does Strategy Matter?",
-    m0_why_desc: "Research shows that approximately 30%–45% of performance variance stems from firm-specific strategic choices (Firm Effects), while only about 20% comes from industry structure. In an era of globalization and accelerating technological change, firms need clear strategic direction more than ever.",
-    m0_stats: [
-      { val: "30–45%", label: "Firm Effects on Performance" },
-      { val: "~20%", label: "Industry Effects on Performance" },
-      { val: "1987", label: "TSMC Founded Foundry Model" },
-      { val: "64%", label: "TSMC Global Foundry Share (2024)" }
+    m1_nav: "1. Sources of Performance", m1_title: "Sources of Superior Performance",
+    m1_hl: "Industry Effects, Firm Effects, Return on Invested Capital (ROIC)",
+    m1_p: [
+      "Why do some firms consistently excel while others struggle in the same industry? Research breaks down performance variance into three main sources: Industry Effects (~20%), Firm Effects (~30%–45%), and Other Effects (like corporate parent or random variance, ~35%–50%). This shatters the myth that choosing the right industry guarantees success.",
+      "While 'where to play' matters, 'how to win' is decisive. For example, in US retail from 1994-2008, Walmart's ROIC consistently stayed at 13-16%, leading its peers. This was driven by its 'Everyday Low Price' positioning, backed by extreme supply chain efficiency and scale economies, creating a highly replicable firm effect.",
+      "For for-profit enterprises, the ultimate measure of superior performance is long-term shareholder value maximization, driven by profitability (ROIC) and profit growth. However, modern business environments challenge this single view with stakeholder theory and ESG criteria, demanding a balance between financial returns and social responsibility."
     ],
-    m0_modules: [
-      { num: "01", title: "Sources of Superior Performance", desc: "Performance decomposition, industry vs. firm effects, shareholder value tensions" },
-      { num: "02", title: "Definition & Nature of Strategy", desc: "Military origins, classic definitions, strategy vs. tactics vs. operational effectiveness" },
-      { num: "03", title: "Basic Framework for Strategy Analysis", desc: "Firm–strategy–environment link, strategic fit, limitations of SWOT" },
-      { num: "04", title: "Corporate & Business Strategy", desc: "Where vs. How, strategy levels, configuration & innovation" },
-      { num: "05", title: "Strategy Formation Process", desc: "Design vs. emergence, Honda debate, planned emergence" }
-    ],
-    m0_start: "Start Learning →",
-
-    m1_nav: "1. Sources of Performance",
-    m1_title: "Sources of Superior Performance: Why Strategy Matters",
-    m1_p1: "Why do some firms consistently outperform others in the same industry? Research decomposes performance variance into three sources: Industry Effects (~20%), Firm Effects (~30–45%), and Other Effects (corporate parent, business cycles, unexplained variance, ~35–50%). This means that while 'choosing the right industry' matters, 'how you compete within it' matters even more.",
-    m1_p2: "\"The purpose of strategy is to help us win. Success is seldom purely random, nor is it typically determined by initial resource endowments.\" — Robert M. Grant",
-    m1_p3: "In US retail from 1994–2008, Walmart's ROIC consistently led Target and Costco. Across industries, software ROIC far exceeded air transport. Behind these differences lies the power of strategic choice. For profit-making firms, the ultimate measure of superior performance is long-term shareholder value maximization—driven by profitability (ROIC) and profit growth. However, this view faces challenges from stakeholder theory, the principal-agent problem, and NPV discounting perspectives.",
-    m1_cards: [
-      { title: "Performance Decomposition", desc: "Industry Effects ≈ 20%: Which industry\nFirm Effects ≈ 30–45%: How you compete\nOther Effects ≈ 35–50%: Corporate parent, business cycles, unexplained" },
-      { title: "Micro-Case: Walmart vs. Target vs. Costco", desc: "1994–2008 ROIC comparison: Walmart sustained 13–16%, Target fluctuated at 9–13%, Costco ranged 10–13%. All three operate in retail; performance differences stem from strategic positioning—Walmart's 'Everyday Low Price' strategy, built on extreme supply chain efficiency and scale economies, created a hard-to-replicate cost advantage." }
-    ],
+    m1_wrap: "In summary, firm effects are the primary driver of superior performance. Managers must focus on building unique competitive advantages rather than merely seeking safe-haven industries.",
     m1_terms: [
-      { front: "ROIC\nReturn on Invested Capital", back: "Measures how efficiently a firm generates profits from invested capital. A core metric for evaluating strategic performance." },
-      { front: "Industry Effects", back: "Performance variance attributable to industry structural characteristics (entry barriers, competitive intensity), accounting for ~20% of overall variance." },
-      { front: "Firm Effects", back: "Performance variance from firm-specific strategic choices, resource allocation, and capability building, accounting for ~30–45%. The central focus of strategic management." }
+      {front:"ROIC", back:"Return on Invested Capital: measures how efficiently a firm uses capital to generate profits."},
+      {front:"Industry Effects", back:"Performance variance due to industry structure (e.g., barriers to entry), accounting for ~20%."},
+      {front:"Firm Effects", back:"Performance variance due to a firm's strategic choices and capabilities, accounting for 30-45%."},
+      {front:"Shareholder Value", back:"The traditional view that the ultimate goal of a firm is to maximize financial returns for shareholders."}
     ],
     m1_q: [
-      { q: "What percentage of performance variance do 'Firm Effects' account for?", opts: ["About 10%","About 30–45%","About 60%","About 80%"], ans: 1, exp: "Firm Effects account for ~30–45% of performance variance, showing firm-specific strategy is the key performance driver." },
-      { q: "What best explains performance differences among firms in the same industry?", opts: ["Pure luck","Industry structure","Firm's strategic choices and capabilities","Government policy"], ans: 2, exp: "While industry structure matters (~20%), firm-specific strategic choices and capabilities (~30-45%) are the largest factor explaining intra-industry performance differences." },
-      { q: "What is the core reason for Walmart's sustained high ROIC?", opts: ["Brand premium strategy","Extreme supply chain efficiency and scale economies","High-end customer targeting","Technology monopoly"], ans: 1, exp: "Walmart's 'Everyday Low Price' strategy, powered by extreme supply chain management and procurement scale economies, created a durable cost leadership advantage." },
-      { q: "How much do 'Industry Effects' account for in performance variance?", opts: ["About 5%","About 20%","About 50%","About 70%"], ans: 1, exp: "Industry effects account for ~20%, indicating that choosing the right industry matters but is not the determining factor." },
-      { q: "For profit-making firms, what is the ultimate performance measure?", opts: ["Maximum market share","Long-term shareholder value maximization","Employee satisfaction","CSR score"], ans: 1, exp: "The traditional view holds that the ultimate goal is long-term shareholder value maximization, driven by both ROIC and profit growth." },
-      { q: "Which of the following does NOT challenge the 'shareholder value maximization' view?", opts: ["Stakeholder theory","Principal-agent problem","NPV discounting","Porter's Five Forces"], ans: 3, exp: "Porter's Five Forces is an industry analysis tool, not a theory that challenges the shareholder value perspective." },
-      { q: "In cross-industry ROIC comparisons, which industry typically has the highest returns?", opts: ["Air transport","Telecom services","Software","Pharmaceuticals"], ans: 2, exp: "Software, with high margins and low capital intensity, typically has far higher ROIC than capital-intensive industries like airlines." },
-      { q: "'Other Effects' (~35–50%) include which of the following?", opts: ["Only corporate parent effects","Corporate parent, business cycles, unexplained variance","Only unexplained factors","Only political risk"], ans: 1, exp: "Other effects encompass corporate parent effects, annual business cycle fluctuations, and residual unexplained variance." }
+      {q:"Research shows 'Firm Effects' account for approximately what percentage of performance variance?", opts:["~10%","~30–45%","~60%","~80%"], ans:1, exp:"Firm effects account for 30-45%, showing that a firm's strategic choices drive performance."},
+      {q:"Which of the following best explains performance differences among firms in the same industry?", opts:["Industry structure","Pure luck","Firm's strategic choices & capabilities","Government policy"], ans:2, exp:"While industry matters (~20%), a firm's unique capabilities (~30-45%) explain intra-industry differences best."},
+      {q:"What is the core reason for Walmart's sustained high ROIC?", opts:["Tech monopoly","Premium targeting","Extreme supply chain efficiency & scale","Brand premium"], ans:2, exp:"Walmart built a durable cost leadership advantage through supply chain management and scale."},
+      {q:"Traditionally, what is the ultimate performance measure for for-profit firms?", opts:["Market share maximization","Long-term shareholder value maximization","Employee satisfaction","CSR score"], ans:1, exp:"The traditional view holds that long-term shareholder value maximization is the ultimate goal."}
     ],
 
-    m2_nav: "2. What Is Strategy",
-    m2_title: "Definition & Nature of Strategy: What It Is & Isn't",
-    m2_p1: "The word 'strategy' derives from the Greek strategia, meaning 'generalship.' Sun Tzu wrote in The Art of War: 'Strategy is the great work of the organization. In situations of life or death, it is the Tao of survival or extinction. Its study cannot be neglected.' Strategy originated in the military domain, its core being the distinction between strategy and tactics—strategy concerns winning the war (overall deployment), tactics concern winning individual battles.",
-    m2_p2: "\"Strategy is not a detailed plan or program of instructions; it is a unifying theme that gives coherence and direction to the actions and decisions of an individual or organization. Strategy is not about doing things better but about doing things differently.\"",
-    m2_p3: "Alfred Chandler (1962) defined strategy as 'the determination of the basic long-term goals and the adoption of courses of action and allocation of resources necessary for carrying out these goals.' Richard Rumelt defined it simply as 'a cohesive response to an important challenge.' Crucially: strategy is not chasing every penny of profit, not operational effectiveness (ERP, benchmarking, Six Sigma—'necessary but not sufficient'), and not a detailed five-year plan. Strategy's essence lies in making irreversible long-term commitments in pursuit of survival, success, superior performance, and sustainability.",
-    m2_cards: [
-      { title: "Strategy vs. Tactics", desc: "Strategy: Overall deployment, winning the war\nTactics: Specific actions, winning battles\nThree hallmarks of strategic decisions: importance, significant resource commitment, not easily reversible" },
-      { title: "What Strategy Is NOT", desc: "✗ Not a detailed plan or instructions\n✗ Not chasing every penny of profit\n✗ Not operational effectiveness (ERP, Six Sigma, etc.)\n✓ A unifying theme giving coherence to actions\n✓ Doing different things, not doing the same things better" }
+    m2_nav: "2. Definition of Strategy", m2_title: "Definition & Nature of Strategy",
+    m2_hl: "Strategy vs. Tactics, Operational Effectiveness, Irreversible Commitments",
+    m2_p: [
+      "The term 'strategy' derives from the Greek word 'strategia', meaning the art of the general. In military terms, strategy concerns winning the war through overall deployment, while tactics concern winning individual battles. In business, strategy is not a detailed checklist but a unifying theme that provides coherence and direction for an organization's actions.",
+      "Michael Porter explicitly noted: 'Strategy is not operational effectiveness.' Implementing ERP systems or Six Sigma is about doing the same things better than rivals—necessary for survival, but insufficient for winning. The essence of strategy lies in doing different things, or doing the same things differently, to create a unique market position.",
+      "Strategic decisions typically share three traits: they are important, involve significant resource commitments, and are not easily reversible. It represents a firm placing its bets. Thus, strategy is not chasing every short-term profit nor a rigid 5-year plan; it is a long-term commitment to a future competitive advantage."
     ],
+    m2_wrap: "Strategy unifies organizational actions. Remember: doing things better is operational effectiveness; doing things differently is true strategy.",
     m2_terms: [
-      { front: "Strategy", back: "A unifying theme giving coherence and direction to an individual's or organization's actions and decisions, involving long-term goals, resource allocation, and irreversible commitment." },
-      { front: "Tactics", back: "Specific action plans for winning individual battles (specific situations), as opposed to strategy's overall deployment for the war." },
-      { front: "Operational Effectiveness", back: "Performing the same activities better than rivals (quality, speed, efficiency). Porter notes this is necessary but not strategy itself—strategy means performing different activities." }
+      {front:"Strategy", back:"A unifying theme that gives coherence and direction to organizational actions, involving irreversible commitments."},
+      {front:"Tactics", back:"Specific action plans to win individual battles (execution level)."},
+      {front:"Operational Effectiveness", back:"Performing similar activities better than rivals. Necessary, but not strategy itself."},
+      {front:"Competitive Advantage", back:"A state where a firm consistently creates more economic value than its competitors."}
     ],
     m2_q: [
-      { q: "The word 'Strategy' originates from which language?", opts: ["Latin","Greek","Arabic","Sanskrit"], ans: 1, exp: "Strategy derives from the Greek word strategia, meaning 'generalship' (the art of the general)." },
-      { q: "What core concept does Sun Tzu's 'Strategy is the great work' emphasize?", opts: ["Tactical details","The study of strategy cannot be neglected","Military equipment importance","Intelligence gathering"], ans: 1, exp: "Sun Tzu emphasizes strategy is the organization's 'great work,' concerning life and death, its study cannot be neglected." },
-      { q: "Which best captures the essence of strategy?", opts: ["A detailed five-year operational plan","A unifying theme giving coherence and direction to actions","Six Sigma quality management","Daily KPI tracking"], ans: 1, exp: "Strategy is a unifying theme that provides consistent direction for all organizational actions and decisions." },
-      { q: "Chandler's (1962) strategy definition emphasizes which three elements?", opts: ["Talent, technology, capital","Long-term goals, courses of action, resource allocation","Market, product, price","Organization, culture, leadership"], ans: 1, exp: "Chandler defines strategy as determining basic long-term goals, adopting courses of action, and allocating resources to achieve these goals." },
-      { q: "Which of the following is 'operational effectiveness' rather than 'strategy'?", opts: ["Entering a new market","Implementing an ERP system","Establishing a unique position","Redefining industry rules"], ans: 1, exp: "ERP improves operational effectiveness—'doing things better'—not strategic-level 'doing different things.'" },
-      { q: "Which is NOT a hallmark of strategic decisions?", opts: ["Importance","Significant resource commitment","Not easily reversible","Adjustable daily"], ans: 3, exp: "Strategic decisions are important, involve major resource commitment, and are not easily reversible. 'Adjustable daily' is the opposite of strategic irreversibility." },
-      { q: "How did Richard Rumelt define strategy?", opts: ["A detailed resource allocation plan","A cohesive response to an important challenge","Actions to maximize short-term profit","Imitating competitors' best practices"], ans: 1, exp: "Rumelt succinctly defined strategy as 'a cohesive response to an important challenge.'" },
-      { q: "'Strategy is doing different things' most closely aligns with which scholar?", opts: ["Chandler","Mintzberg","Porter","Rumelt"], ans: 2, exp: "Porter explicitly distinguished strategy (performing different activities) from operational effectiveness (performing the same activities better) in 'What Is Strategy?'" }
+      {q:"Which best captures the essence of strategy?", opts:["A detailed 5-year plan","Six Sigma quality management","A unifying theme giving direction to actions","Daily KPI tracking"], ans:2, exp:"Strategy is a unifying theme providing consistent direction for all organizational actions."},
+      {q:"Which is NOT a hallmark of strategic decisions?", opts:["Importance","Significant resource commitment","Adjustable daily","Not easily reversible"], ans:2, exp:"Strategic decisions are hard to reverse; 'adjustable daily' contradicts this irreversible nature."},
+      {q:"Which is an example of 'Operational Effectiveness' rather than 'Strategy'?", opts:["Implementing an ERP system to speed up checkout","Building a unique brand position","Creating a blue ocean market","Changing industry profit rules"], ans:0, exp:"ERP systems help 'do things better' (operational effectiveness), not 'do different things'."},
+      {q:"According to Porter, what is the core of strategy?", opts:["Working harder than rivals","Imitating best practices","Doing different things or acting differently","Chasing every order"], ans:2, exp:"Porter emphasizes strategy is creating a unique, differentiated position through different activities."}
     ],
 
-    m3_nav: "3. Strategy Framework",
-    m3_title: "Basic Framework for Strategy Analysis: Linking Firm & Environment",
-    m3_p1: "Grant's basic framework views strategy as the link between 'the firm' and 'the industry environment.' The firm side comprises three elements: goals and values, resources and capabilities, structure and systems. The environment side is defined by competitors, customers, and suppliers. Strategy's task is determining how the firm deploys its resources within its environment to satisfy long-term goals.",
-    m3_p2: "\"Strategy is the creation of a unique and differentiated position involving a different set of activities. The key is how these activities fit together to form a consistent, mutually reinforcing system.\" — Michael Porter",
-    m3_p3: "'Strategic fit' is the core concept of this framework, encompassing three levels: external fit (strategy consistent with the external environment), internal fit (consistency among strategic elements), and dynamic fit (adaptation over time and interaction). Nokia's decline exemplifies external fit failure—its strategy failed to respond to the smartphone revolution. Grant also notes SWOT's limitation: classifying internal factors into 'strengths' and 'weaknesses' and external ones into 'opportunities' and 'threats' is arbitrary; a simpler 'internal vs. external' two-way classification is superior.",
-    m3_timeline: [
-      { title: "External Analysis (Outside-in)", desc: "From macro environment (Political, Economic, Social, Technological) to industry level (customers, suppliers, competitors, complementors), identifying opportunities and threats." },
-      { title: "Internal Analysis (Inside-out)", desc: "From firm level (goals, resources & capabilities, organization) to intra-firm level (systems, management processes, routines), identifying strengths and weaknesses." },
-      { title: "Pursuing Strategic Fit", desc: "Strategy must simultaneously achieve external fit (respond to environment), internal fit (activities consistent), and dynamic fit (adapt over time)—all three are indispensable." }
+    m3_nav: "3. Strategy Framework", m3_title: "Basic Strategy Framework",
+    m3_hl: "External Fit, Internal Fit, Activity System",
+    m3_p: [
+      "The core task of strategy analysis is effectively linking a firm's internal conditions with its external industry environment. 'Outside-in' analysis looks at the macro PEST environment and industry competitors/customers to identify opportunities and threats. 'Inside-out' analysis examines the firm's goals, resources, and structures to establish strengths and weaknesses.",
+      "The central concept here is 'Strategic Fit'. A superior strategy must achieve three levels of fit: External Fit (responding effectively to the environment), Internal Fit (internal activities are consistent and mutually reinforcing), and Dynamic Fit (adapting over time). Nokia's decline in mobile phones was a failure of external fit—ignoring the smartphone revolution.",
+      "Europe's Ryanair perfectly illustrates Porter's 'Activity System'. Positioned as the lowest-cost airline, it uses a single aircraft type (Boeing 737), point-to-point routes, secondary airports, no free meals, and internet-only sales. These tightly interlocked activities create a highly fitted system that competitors struggle to imitate, forming its competitive advantage."
     ],
-    m3_cards: [
-      { title: "Micro-Case: Ryanair's Activity System", desc: "Ryanair is a classic example of Porter's 'activity system.' Its strategic position: Europe's lowest-cost airline serving budget-conscious travelers. This is supported by mutually reinforcing activities: Boeing 737 only (lower maintenance/training), point-to-point routes (no transfer complexity), secondary airports (lower fees), 25-min turnaround (higher utilization), no-frills service (lower staffing), internet-only sales (no commissions), flexible job roles (lower labor costs). These activities interlock—no single one can be easily imitated. Competitive advantage comes from the system's 'fit.'" }
-    ],
+    m3_wrap: "Strategy is not an isolated decision but a mutually reinforcing system of activities. A firm builds an unshakeable moat only through high strategic fit.",
     m3_terms: [
-      { front: "Strategic Fit", back: "Consistency of strategy with the external environment (external fit), among strategy's internal elements (internal fit), and adaptation over time (dynamic fit)." },
-      { front: "Activity System", back: "Porter's concept: strategy's essence is a set of interrelated, mutually reinforcing activities forming a consistent position. Competitive advantage comes from 'fit' among activities, not from any single activity." },
-      { front: "Contingency Theory", back: "Holds that no single best way to organize or manage exists; the best approach depends on environmental characteristics. Strategic fit is a core component of contingency theory." }
+      {front:"Strategic Fit", back:"Consistency with the external environment, internal elements, and dynamic adaptation over time."},
+      {front:"Activity System", back:"Porter's concept: strategy is a set of interrelated activities. Advantage comes from their 'fit'."},
+      {front:"Outside-in", back:"Strategic perspective starting from macro environment and industry structure analysis."},
+      {front:"Inside-out", back:"Strategic perspective starting from core resources, capabilities, and organizational structure."}
     ],
     m3_q: [
-      { q: "In Grant's framework, strategy links which two sides?", opts: ["Shareholders and managers","The firm and its industry environment","Suppliers and customers","Government and market"], ans: 1, exp: "Grant's framework views strategy as the link between 'the firm' (goals, resources, structure) and 'the industry environment' (competitors, customers, suppliers)." },
-      { q: "Strategic Fit encompasses which three levels?", opts: ["Cost, quality, speed","External fit, internal fit, dynamic fit","Strategy, tactics, operations","Product, market, technology"], ans: 1, exp: "Strategic fit covers external fit (environment consistency), internal fit (activity coherence), and dynamic fit (temporal adaptation)." },
-      { q: "Nokia's decline is primarily attributed to which type of strategic fit failure?", opts: ["Internal fit","External fit","Dynamic fit","All of the above"], ans: 1, exp: "Nokia's strategy failed to respond to the major environmental shift toward smartphones—a failure of external fit." },
-      { q: "Which is NOT a core activity in Ryanair's activity system?", opts: ["Boeing 737 only","Business class service","Secondary airports","Internet-only sales"], ans: 1, exp: "Ryanair operates single class with no business class—this is integral to its low-cost strategy. Business class contradicts its positioning." },
-      { q: "What does Grant identify as SWOT's main limitation?", opts: ["Too complex","Classifying factors into four categories is arbitrary","Lacks data support","Only for large firms"], ans: 1, exp: "Grant argues that categorizing factors as strengths/weaknesses/opportunities/threats is arbitrary—the same factor can be both a strength and a weakness." },
-      { q: "According to Porter, what is the source of competitive advantage in an activity system?", opts: ["A single core technology","Fit and mutual reinforcement among activities","Massive capital investment","Brand awareness"], ans: 1, exp: "Porter emphasizes competitive advantage comes not from any single activity but from multiple activities fitting together and reinforcing each other as a system." },
-      { q: "What is the starting point of 'Outside-in' analysis?", opts: ["Core competencies","Macro environment and industry structure","Internal management processes","Financial statements"], ans: 1, exp: "Outside-in analysis starts externally—from macro environment (PEST) and industry level—then determines how the firm should respond." },
-      { q: "What is the core claim of contingency theory?", opts: ["One best management approach exists","The best approach depends on environmental characteristics","All organizations should use the same structure","Strategy needn't respond to environmental changes"], ans: 1, exp: "Contingency theory holds there is no universally best approach; organizational design and management methods should adapt to environmental characteristics." }
+      {q:"Strategic Fit encompasses which three levels?", opts:["External, Internal, Dynamic","Cost, Quality, Speed","Product, Market, Tech","Top, Middle, Base"], ans:0, exp:"Strategic fit covers external (environment), internal (activities), and dynamic (time) adaptation."},
+      {q:"Nokia's decline is primarily attributed to a failure in which type of fit?", opts:["Internal Fit","External Fit","Organizational Fit","Financial Fit"], ans:1, exp:"Nokia failed to respond to the external environmental shift toward smartphones."},
+      {q:"Which is NOT a core activity in Ryanair's activity system?", opts:["Using secondary airports","Internet-only sales","Offering luxury business class","Single aircraft type"], ans:2, exp:"Business class contradicts its low-cost positioning and activity system."},
+      {q:"What is the source of competitive advantage in Porter's 'Activity System'?", opts:["Single core patent","Unlimited capital","Strong PR","Fit and mutual reinforcement among activities"], ans:3, exp:"Advantage stems from multiple activities fitting together, making the system hard to imitate."}
     ],
 
-    m4_nav: "4. Corporate & Business Strategy",
-    m4_title: "Corporate & Business Strategy: Where & How to Compete",
-    m4_p1: "Strategic choices distill into two fundamental questions: 'Where to compete?' and 'How to compete?' The former corresponds to Corporate Strategy—determining business scope including diversification, vertical integration, acquisitions, new ventures, and resource allocation across businesses. The latter corresponds to Business Strategy—establishing competitive advantage within a particular industry.",
-    m4_p2: "\"Strategy concerns both 'competing for today' and 'competing for tomorrow.' The former is positioning, the latter is direction.\"",
-    m4_p3: "In large firms, strategy exists at three levels: headquarters handles corporate strategy (Where), business units handle business strategy (How), functional departments handle functional strategy (How to implement). Strategy's static dimension describes current positioning (product-market scope, geographic scope, vertical scope, competitive advantage basis); its dynamic dimension focuses on future direction (vision, mission, performance targets, development path). Corporate strategy configuration includes: value chain integration (vertical), diversification (horizontal), geographic expansion (internationalization). Strategic innovation—creating new business models, redefining competitive rules—is key to breaking through existing industry frameworks.",
-    m4_cards: [
-      { title: "Strategy's Dual Dimensions", desc: "Static (Positioning): Where and how are we competing?\nDynamic (Direction): What do we want to become? What to achieve? How to get there?\n→ Reconciling these two dimensions (Abell's 'dual strategies') is the central challenge of strategic management." },
-      { title: "Micro-Case: TSMC's Strategic Innovation", desc: "When Morris Chang founded TSMC in 1987, the semiconductor industry operated on the IDM (Integrated Device Manufacturer) model—design through manufacturing under one roof. TSMC pioneered the 'pure-play foundry' model, committing to never compete with customers and focusing solely on manufacturing excellence. This redefined the entire industry's competitive rules: it enabled the fabless ecosystem (NVIDIA, Qualcomm, MediaTek), making design-manufacturing separation the norm. By 2024, TSMC held ~64% of the global foundry market, serving 530+ customers across 12,000+ products. Its three pillars—technology leadership, manufacturing excellence, customer trust—form a highly cohesive activity system that competitors (Samsung, Intel) struggle to challenge." }
+    m4_nav: "4. Corporate & Business Strategy", m4_title: "Corporate & Business Strategy",
+    m4_hl: "Where to compete, How to win, Strategic Innovation, Foundry Model",
+    m4_p: [
+      "Strategic choices boil down to two fundamental questions: 'Where to compete?' and 'How to compete?'. The former is Corporate Strategy, handled by HQ, determining the business scope (diversification, vertical integration, M&A). The latter is Business Strategy, managed by unit leaders, establishing competitive advantage (like cost leadership or differentiation) within a specific industry.",
+      "Derek Abell proposed the 'dual dimensions' of strategy: competing for today (static market positioning) and competing for tomorrow (dynamic future direction). Firms must not only optimize current value chains but also use 'strategic innovation' to break industry frameworks and redefine the rules of the game.",
+      "TSMC's rise is a classic case of strategic innovation. In the 1980s, the IDM model (design-to-manufacturing) was the norm. TSMC pioneered the 'pure-play foundry' model, promising never to compete with customers. This choice of 'what not to do' spawned the massive Fabless ecosystem. Through technology leadership, manufacturing excellence, and customer trust, TSMC built massive barriers in 'how to compete', becoming the industry's hub."
     ],
+    m4_wrap: "Corporate strategy decides the battlefield; business strategy decides how to win. Redefining rules through strategic innovation creates enduring value like TSMC.",
     m4_terms: [
-      { front: "Corporate Strategy", back: "Determines the firm's business scope—in which industries and markets to compete. Includes diversification, vertical integration, M&A, new venture entry, and cross-business resource allocation decisions." },
-      { front: "Business Strategy", back: "Determines how the firm competes within a particular industry or market to establish competitive advantage. Also called competitive strategy; the primary responsibility of business unit leaders." },
-      { front: "Strategic Innovation", back: "Creating new business models or redefining industry competitive rules to open new value spaces. E.g., TSMC's foundry model disrupted the IDM norm." }
+      {front:"Corporate Strategy", back:"Answers 'Where to compete', defining business scope (diversification, M&A, etc.)."},
+      {front:"Business Strategy", back:"Answers 'How to win', establishing competitive advantage in a specific market."},
+      {front:"Functional Strategy", back:"Answers 'How to implement', supporting business strategy execution (HR, Marketing, etc.)."},
+      {front:"Strategic Innovation", back:"Creating new business models or redefining industry rules (e.g., TSMC's pure-play foundry)."}
     ],
     m4_q: [
-      { q: "'Where to compete?' corresponds to which strategy level?", opts: ["Functional strategy","Business strategy","Corporate strategy","Personal strategy"], ans: 2, exp: "'Where to compete?' corresponds to Corporate Strategy, determining industry choice and business scope." },
-      { q: "What is the business model TSMC pioneered called?", opts: ["IDM model","Pure-play foundry model","Fabless model","ODM model"], ans: 1, exp: "TSMC pioneered the 'pure-play foundry' model—focused on manufacturing only, no own-brand products, never competing with customers." },
-      { q: "Which is NOT one of TSMC's three pillars of success?", opts: ["Technology leadership","Own-brand chips","Manufacturing excellence","Customer trust"], ans: 1, exp: "TSMC's three pillars are technology leadership, manufacturing excellence, and customer trust. It commits to never designing own-brand chips, preserving customer trust." },
-      { q: "What does Abell's 'dual strategies' refer to?", opts: ["Cost leadership plus differentiation","Running two businesses simultaneously","Reconciling positioning (competing for today) and direction (competing for tomorrow)","Simultaneous domestic and international expansion"], ans: 2, exp: "Abell's 'dual strategies' means firms must simultaneously manage current positioning (static) and future development direction (dynamic)." },
-      { q: "Which is a corporate strategy configuration choice?", opts: ["Pricing strategy","Promotion mix","Vertical integration","Quality management"], ans: 2, exp: "Vertical integration (value chain), diversification (horizontal), and internationalization (geographic) are all corporate strategy configuration choices." },
-      { q: "What do fabless firms primarily do?", opts: ["Manufacturing only","Design only, outsource manufacturing","Design and manufacturing","Brand marketing only"], ans: 1, exp: "Fabless companies focus on chip design, outsourcing manufacturing to foundries like TSMC. Examples: NVIDIA, Qualcomm, MediaTek." },
-      { q: "What is the core question of functional strategy?", opts: ["Where to compete","How to compete","How to implement business strategy","How to set vision"], ans: 2, exp: "Functional strategy answers 'How to implement business strategy'—the execution-level strategy for marketing, finance, HR, R&D departments." },
-      { q: "What is the essence of strategic innovation?", opts: ["Improving existing process efficiency","Creating new business models or redefining competitive rules","Cutting product costs","Increasing advertising spend"], ans: 1, exp: "Strategic innovation is not incremental improvement but fundamentally creating new business models or redefining an industry's competitive game rules." }
+      {q:"'Where to compete?' corresponds to which level of strategy?", opts:["Functional","Business","Corporate","Marketing"], ans:2, exp:"Corporate strategy determines industry choices and overall business scope."},
+      {q:"What disruptive business model did TSMC pioneer?", opts:["Pure-play foundry","IDM manufacturing","B2C retail","ODM design"], ans:0, exp:"TSMC pioneered the pure-play foundry model, focusing solely on manufacturing for others."},
+      {q:"Which is NOT one of TSMC's three pillars of success?", opts:["Tech leadership","Selling own-brand chips","Manufacturing excellence","Customer trust"], ans:1, exp:"TSMC explicitly avoids designing own-brand chips to maintain customer trust."},
+      {q:"What is the core task of Business Strategy?", opts:["Deciding to enter the food industry","Setting R&D budgets","Establishing competitive advantage in a specific market","Planning company trips"], ans:2, exp:"Business strategy dictates how to establish and sustain competitive advantage in a chosen market."}
     ],
 
-    m5_nav: "5. Strategy Formation",
-    m5_title: "Strategy Formation: Design, Emergence & the Role of Analysis",
-    m5_p1: "How is strategy actually made? Mintzberg distinguishes three types: Intended Strategy (conceived by top management), Realized Strategy (actually implemented), and Emergent Strategy (arising naturally from organizational complexity). He notes only 10–30% of intended strategy is realized—emergent strategy is the primary determinant of realized strategy.",
-    m5_p2: "\"Brilliant as its strategy may have looked after the fact, Honda's managers made almost every conceivable mistake until the market finally hit them over the head with the right formula.\" — Henry Mintzberg",
-    m5_p3: "Honda's entry into the US motorcycle market is the classic battleground for this debate. BCG attributed Honda's success to a deliberate strategy of exploiting scale economies and cost leadership; but Pascale's interviews revealed a different story—Honda initially focused on large motorcycles but repeatedly failed, until the 50cc Super Cub unexpectedly gained popularity, forcing Honda to pivot. In practice, strategy making combines rational design with flexible adaptation—what Grant calls 'planned emergence.' The more turbulent the environment, the more strategy should rely on simple rules and guiding principles rather than detailed plans. When Steve Jobs returned to Apple in 1997, there was no grand plan—he said: 'I'm going to wait for the next big thing.' The iPod, iPhone, and iPad were not preconceived but products of insight, capability, and environmental responsiveness.",
-    m5_cards: [
-      { title: "Micro-Case: Honda's US Motorcycle Market Entry", desc: "In 1959, Honda dispatched Kihachiro Kawashima to the US, targeting the market with larger motorcycles (250cc, 305cc). But dealers refused the unknown brand; when hundreds were finally sold, engine failures, clutch problems, and oil leaks nearly bankrupted the company. Meanwhile, Honda's team rode 50cc Super Cubs around LA for errands, attracting curiosity. Sears and Montgomery Ward offered to sell them, but Honda initially refused—fearing damage to its 'macho' image. Forced by circumstances, Honda finally pivoted to small motorcycles, paired with the iconic 'You Meet the Nicest People on a Honda' campaign, creating an entirely new recreational motorcycle market.\n\nStrategic lesson: BCG retrospectively interpreted this as deliberate cost leadership (design school); Mintzberg saw it as classic emergent strategy. The truth lies between—Honda had solid manufacturing capabilities (design element), but its successful market positioning was environmental adaptation (emergence)." },
-      { title: "Planned Emergence & Simple Rules", desc: "Grant argues real-world strategy making is 'planned emergence': headquarters sets direction (vision, mission, targets) while business units adapt flexibly within that framework. The more turbulent the environment, the more strategy should substitute simple rules for detailed plans.\nE.g., Lego evaluates new products with simple rules—'Does it look like Lego?' 'Will kids learn while playing?' 'Does it spark creativity?'\nE.g., Southwest Airlines' strategy in one sentence: 'Meet customers' short-haul travel needs at fares competitive with automobile travel costs.'" }
+    m5_nav: "5. Strategy Formation", m5_title: "Strategy Formation Process",
+    m5_hl: "Intended Strategy, Emergent Strategy, Planned Emergence",
+    m5_p: [
+      "Is strategy carefully designed in the boardroom, or does it evolve naturally from daily chaos? Henry Mintzberg divides strategy into three types: 'Intended Strategy' (conceived by top management), 'Realized Strategy' (actually executed), and 'Emergent Strategy' (arising from complex organizational interactions). Studies show only 10%–30% of intended strategies are fully realized; most success is driven by emergent strategies.",
+      "Honda's entry into the US motorcycle market is a classic debate. BCG retrospectively attributed Honda's success to deliberate cost leadership and scale. However, interviews revealed Honda initially failed pushing large motorcycles and nearly went bankrupt. Success came when US consumers unexpectedly loved the 50cc mini-bikes their salesmen rode for errands, forcing a strategic pivot that created a massive blue ocean.",
+      "Therefore, modern scholars like Grant advocate for 'Planned Emergence' in practice. Top management sets clear directions, visions, and simple rules, while leaving execution and flexible adaptation to business units. In highly turbulent environments (like Steve Jobs returning to Apple), strategy shouldn't be a rigid 5-year plan, but acute insight and rapid environmental adaptation."
     ],
+    m5_wrap: "Perfect paper plans rarely survive market realities. Strategy formation must combine rational direction (design) with flexible adaptation (planned emergence) to win in turbulent times.",
     m5_terms: [
-      { front: "Emergent Strategy", back: "Mintzberg's concept: strategy patterns that arise naturally from the complex processes of organizational decision-making, without prior planning. Contrasted with intended strategy." },
-      { front: "Planned Emergence", back: "Grant's concept: strategy making that combines top-down rational design (setting direction and framework) with bottom-up flexible adaptation (responding to environmental changes)." },
-      { front: "Intended Strategy", back: "Strategy as conceived and planned by the management team. Mintzberg notes only 10–30% of intended strategy is ultimately realized; the rest becomes unrealized strategy." }
+      {front:"Emergent Strategy", back:"Strategy arising naturally from daily organizational decisions to adapt to the environment, without prior planning."},
+      {front:"Intended Strategy", back:"Strategy rationally planned by top management. Often only partially realized."},
+      {front:"Planned Emergence", back:"Combining top-down rational direction with bottom-up environmental adaptation."},
+      {front:"Simple Rules", back:"Guiding principles replacing detailed plans in turbulent environments (e.g., Lego's core questions)."}
     ],
     m5_q: [
-      { q: "According to Mintzberg, what percentage of intended strategy is ultimately realized?", opts: ["50–70%","80–90%","10–30%","100%"], ans: 2, exp: "Mintzberg estimates only 10–30% of intended strategy becomes realized, highlighting emergent strategy's powerful influence." },
-      { q: "In the Honda US motorcycle case, which product ultimately brought success?", opts: ["Large heavyweight motorcycles","250cc and 305cc motorcycles","50cc Super Cub small motorcycle","Electric bicycles"], ans: 2, exp: "Honda initially targeted large motorcycles, but the 50cc Super Cub unexpectedly gained popularity, creating a new recreational motorcycle market." },
-      { q: "How did BCG interpret Honda's success in the US?", opts: ["Pure luck","Deliberate cost leadership and scale economy strategy","Classic emergent strategy","Government subsidies"], ans: 1, exp: "BCG attributed Honda's success to a deliberately pursued global strategy—exploiting scale economies and learning effects to establish unassailable cost leadership." },
-      { q: "What does Grant mean by 'planned emergence'?", opts: ["Complete laissez-faire","Combining rational design (setting direction) with flexible adaptation (responding to environment)","Relying solely on formal planning","Relying solely on intuition and creativity"], ans: 1, exp: "Planned emergence combines top-down direction-setting (design) with bottom-up environmental adaptation (emergence)—the most common real-world approach." },
-      { q: "What was Steve Jobs' strategy upon returning to Apple in 1997?", opts: ["Immediately launch iPhone","Cut costs, streamline products, wait for the next big thing","Full diversification","Acquire competitors"], ans: 1, exp: "Jobs initially cut costs, drastically simplified the product line, and said 'I'm going to wait for the next big thing.' iPod/iPhone/iPad were not preconceived plans." },
-      { q: "How does Lego guide new product decisions?", opts: ["Detailed five-year plans","Sophisticated financial models","Simple rules (Does it look like Lego? Learn while playing?)","External consultant advice"], ans: 2, exp: "Lego uses a set of simple rules as strategic guidelines—exemplifying 'substituting simple rules for detailed plans in turbulent environments.'" },
-      { q: "What is the main disagreement between the 'design school' and 'emergence school'?", opts: ["Whether strategy needs resources","Whether strategy should be a rational planning process or naturally emerge from organizational processes","Whether strategy is important","Whether firms need goals"], ans: 1, exp: "The design school advocates systematic analysis and planning; the emergence school sees strategy as patterns naturally emerging from daily organizational decision-making." },
-      { q: "In more turbulent environments, strategy making should lean toward what?", opts: ["More detailed long-term plans","More formal processes","Simpler rules and guiding principles","Less strategic thinking"], ans: 2, exp: "Grant argues that the more unpredictable the environment, the more strategy should use simple rules and guidelines rather than detailed plans, maintaining flexibility." }
+      {q:"According to Mintzberg, roughly what percentage of 'Intended Strategy' is fully realized?", opts:["50–70%","80–90%","10–30%","Almost 100%"], ans:2, exp:"Only 10-30% is typically realized, highlighting the impact of market variables and emergence."},
+      {q:"In Honda's real US case, what sparked their massive success?", opts:["Selling 305cc heavy bikes as planned","Precise BCG matrix analysis","Unexpected popularity of 50cc mini-bikes","Huge government subsidies"], ans:2, exp:"Honda pivoted and succeeded after their 50cc mini-bikes unexpectedly caught consumers' interest."},
+      {q:"What does Grant mean by 'Planned Emergence'?", opts:["Letting staff do whatever they want","Combining rational direction setting with flexible adaptation","Relying strictly on consultant reports","Executing a daily manual rigidly"], ans:1, exp:"Planned emergence combines a top-down strategic framework with bottom-up environmental adaptation."},
+      {q:"In highly turbulent and unpredictable environments, how should firms approach strategy?", opts:["Rigid, detailed long-term budgets","Establish simple rules and guiding principles","Stop all strategic thinking","Imitate 50-year-old successes"], ans:1, exp:"In turbulence, simple rules and guiding principles offer the necessary agility over rigid plans."}
     ],
 
-    m6_nav: "6. Resources",
-    m6_title: "Extended Learning Resources",
-    m6_desc: "Curated external learning resources related to this module's themes, including academic articles, videos, case analyses, and industry reports.",
+    m6_nav: "6. Interactive Lab", m6_title: "Interactive Lab", m6_desc: "Explore core concepts via interactive simulations and financial decision tools.",
+    m7_nav: "7. External Resources", m7_title: "External Resources", m7_desc: "Curated academic articles and videos.",
+    m8_nav: "8. Learning Analytics", m8_title: "Learning Analytics",
 
-    mlab_nav: "7. Interactive Lab",
-    mlab_title: "Strategy Analysis Interactive Lab",
-    mlab_desc: "Explore core strategy concepts through interactive charts and simulation tools.",
-
-    date: "Version 2026.03.30",
-    copyright: "For Educational Use Only",
-    architect_label: "Architect:",
-    architect_name: "Prof. Shihmin Lo",
-    architect_url: "https://www.ibs.ncnu.edu.tw/index.php/faculty/tenured-professor/299-smlo"
+    date: "Version 2026.04.12 Final", copyright: "For Educational Use Only",
+    architect_label: "Architect:", architect_name: "Prof. Shihmin Lo", architect_url: "https://www.ibs.ncnu.edu.tw/index.php/faculty/tenured-professor/299-smlo"
   }
 };
 
-// SVG Icons
-const IconBookOpen = ({size=24,className=""})=><svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>;
-const IconAlertTriangle = ({size=24,className=""})=><svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>;
-const IconChevronRight = ({size=24,className=""})=><svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polyline points="9 18 15 12 9 6"/></svg>;
-const IconMenu = ({size=24,className=""})=><svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="18" x2="20" y2="18"/></svg>;
-const IconX = ({size=24,className=""})=><svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>;
-const IconBarChart2 = ({size=24,className=""})=><svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>;
-const IconMoon = ({size=24,className=""})=><svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>;
-const IconSun = ({size=24,className=""})=><svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>;
-const IconPlay = ({size=24,className=""})=><svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polygon points="5 3 19 12 5 21 5 3"/></svg>;
-const IconPause = ({size=24,className=""})=><svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>;
-const IconSquare = ({size=24,className=""})=><svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/></svg>;
-const IconChevronUp = ({size=24,className=""})=><svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polyline points="18 15 12 9 6 15"/></svg>;
-const IconArrowRight = ({size=24,className=""})=><svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>;
-const IconTrendingUp = ({size=24,className=""})=><svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>;
-const IconLayers = ({size=24,className=""})=><svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>;
-const IconFlag = ({size=24,className=""})=><svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>;
-const IconZap = ({size=24,className=""})=><svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>;
-const IconGlobe = ({size=24,className=""})=><svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>;
-const IconCpu = ({size=24,className=""})=><svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg>;
-const IconFlask = ({size=24,className=""})=><svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M9 3h6V8l5 10H4l5-10V3z"/><line x1="9" y1="3" x2="15" y2="3"/></svg>;
-const IconZapLab = ({size=24,className=""})=><svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>;
-const IconActivity = ({size=24,className=""})=><svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>;
+// --- SVG Icons ---
+const IconMenu = ({size=24,className=""})=><svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="18" x2="20" y2="18"/></svg>;
+const IconX = ({size=24,className=""})=><svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>;
+const IconHome = ({size=24,className=""})=><svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>;
+const IconMoon = ({size=24,className=""})=><svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>;
+const IconSun = ({size=24,className=""})=><svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>;
+const IconPlay = ({size=24,className=""})=><svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polygon points="5 3 19 12 5 21 5 3"/></svg>;
+const IconPause = ({size=24,className=""})=><svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>;
+const IconSquare = ({size=24,className=""})=><svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/></svg>;
+const IconShield = ({size=24,className=""})=><svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>;
+const LogoSVG = ({className=""}) => <svg className={className} viewBox="0 0 40 40" fill="none"><rect width="40" height="40" rx="8" fill="#D8C3A5"/><path d="M10 20L20 10L30 20L20 30L10 20Z" fill="#004030"/></svg>;
 
-// LinkCard
-const LinkCard = ({label, url, desc}) => (
-  <a href={url} target="_blank" rel="noopener noreferrer"
-    className="block bg-white dark:bg-slate-800 rounded-xl p-4 border border-slate-200 dark:border-slate-700 hover:border-[#004030] dark:hover:border-[#D8C3A5] hover:shadow-md transition-all group">
-    <div className="flex items-start justify-between gap-2 mb-2">
-      <span className="font-bold font-serif text-sm text-[#004030] dark:text-[#D8C3A5] group-hover:underline leading-snug">{label}</span>
-      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0 opacity-40"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+// --- Comprehensive Strategy SVG ---
+const ComprehensiveSVG = ({ lang }) => {
+  const t = lang === 'zh' ? {
+    title: "SMMC 策略思維全景圖",
+    m1: "1. 卓越績效的來源",
+    m2: "2. 策略的定義與本質",
+    m3: "3. 策略分析架構 (內外契合)",
+    m4_c: "4. 企業策略 (在哪裡競爭)",
+    m4_b: "4. 事業策略 (如何競爭)",
+    m5: "5. 策略的形成 (計畫與湧現)",
+    goal: "終極目標：長期價值極大化"
+  } : {
+    title: "SMMC Strategic Thinking Landscape",
+    m1: "1. Sources of Performance",
+    m2: "2. Nature of Strategy",
+    m3: "3. Strategy Framework (Fit)",
+    m4_c: "4. Corporate Strategy (Where)",
+    m4_b: "4. Business Strategy (How)",
+    m5: "5. Strategy Formation",
+    goal: "Goal: Long-term Value Maximization"
+  };
+
+  return (
+    <div className="w-full overflow-x-auto my-8 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700 p-6 no-select shadow-inner">
+      <h3 className="text-lg font-serif font-bold text-bcg-green dark:text-bcg-gold mb-6 text-center">
+        {t.title}
+      </h3>
+      <svg viewBox="0 0 800 420" className="w-full h-auto min-w-[600px] max-w-3xl mx-auto font-sans">
+        <defs>
+          <marker id="arrowHead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" className="fill-slate-400 dark:fill-slate-500" />
+          </marker>
+        </defs>
+
+        {/* Connections */}
+        <line x1="225" y1="70" x2="350" y2="95" className="stroke-slate-400 dark:stroke-slate-500" strokeWidth="2" markerEnd="url(#arrowHead)" />
+        <line x1="575" y1="70" x2="450" y2="95" className="stroke-slate-400 dark:stroke-slate-500" strokeWidth="2" markerEnd="url(#arrowHead)" />
+        
+        <line x1="350" y1="150" x2="225" y2="175" className="stroke-slate-400 dark:stroke-slate-500" strokeWidth="2" markerEnd="url(#arrowHead)" />
+        <line x1="450" y1="150" x2="575" y2="175" className="stroke-slate-400 dark:stroke-slate-500" strokeWidth="2" markerEnd="url(#arrowHead)" />
+        
+        <line x1="225" y1="230" x2="350" y2="255" className="stroke-slate-400 dark:stroke-slate-500" strokeWidth="2" markerEnd="url(#arrowHead)" />
+        <line x1="575" y1="230" x2="450" y2="255" className="stroke-slate-400 dark:stroke-slate-500" strokeWidth="2" markerEnd="url(#arrowHead)" />
+
+        <line x1="400" y1="310" x2="400" y2="335" className="stroke-slate-400 dark:stroke-slate-500" strokeWidth="2" markerEnd="url(#arrowHead)" />
+
+        {/* Row 1: M1 & M2 */}
+        <rect x="100" y="20" width="250" height="50" rx="8" className="fill-white dark:fill-slate-700 stroke-slate-300 dark:stroke-slate-600" strokeWidth="2" />
+        <text x="225" y="50" className="fill-slate-700 dark:fill-slate-200" fontSize="15" fontWeight="bold" textAnchor="middle">{t.m1}</text>
+
+        <rect x="450" y="20" width="250" height="50" rx="8" className="fill-white dark:fill-slate-700 stroke-slate-300 dark:stroke-slate-600" strokeWidth="2" />
+        <text x="575" y="50" className="fill-slate-700 dark:fill-slate-200" fontSize="15" fontWeight="bold" textAnchor="middle">{t.m2}</text>
+
+        {/* Row 2: M3 */}
+        <rect x="250" y="100" width="300" height="50" rx="8" className="fill-bcg-green dark:fill-bcg-gold" />
+        <text x="400" y="130" className="fill-bcg-gold dark:fill-bcg-dark" fontSize="16" fontWeight="bold" textAnchor="middle">{t.m3}</text>
+
+        {/* Row 3: M4 */}
+        <rect x="100" y="180" width="250" height="50" rx="8" className="fill-white dark:fill-slate-700 stroke-slate-300 dark:stroke-slate-600" strokeWidth="2" />
+        <text x="225" y="210" className="fill-slate-700 dark:fill-slate-200" fontSize="15" fontWeight="bold" textAnchor="middle">{t.m4_c}</text>
+
+        <rect x="450" y="180" width="250" height="50" rx="8" className="fill-white dark:fill-slate-700 stroke-slate-300 dark:stroke-slate-600" strokeWidth="2" />
+        <text x="575" y="210" className="fill-slate-700 dark:fill-slate-200" fontSize="15" fontWeight="bold" textAnchor="middle">{t.m4_b}</text>
+
+        {/* Row 4: M5 */}
+        <rect x="250" y="260" width="300" height="50" rx="8" className="fill-bcg-green dark:fill-bcg-gold" />
+        <text x="400" y="290" className="fill-bcg-gold dark:fill-bcg-dark" fontSize="16" fontWeight="bold" textAnchor="middle">{t.m5}</text>
+
+        {/* Row 5: Goal */}
+        <rect x="250" y="340" width="300" height="50" rx="25" className="fill-bcg-gold dark:fill-bcg-green" />
+        <text x="400" y="370" className="fill-bcg-dark dark:fill-bcg-gold" fontSize="16" fontWeight="bold" textAnchor="middle">{t.goal}</text>
+
+      </svg>
     </div>
-    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{desc}</p>
-  </a>
-);
+  );
+};
 
-// Lab Components (top-level)
-const PerformancePieLab = ({lang}) => {
+// --- Lab Components ---
+const PerformancePieLab = ({lang, t}) => {
   const [hover, setHover] = useState(null);
-  const data = [{label: lang==='zh'?'產業效應':'Industry Effects', pct:20, color:'#B45309'},{label: lang==='zh'?'企業效應':'Firm Effects', pct:37.5, color:'#D8C3A5'},{label: lang==='zh'?'其他效應':'Other Effects', pct:42.5, color:'#004030'}];
+  const data = [{label: t.lab_pie_ind, pct:20, color:'#B45309'},{label: t.lab_pie_firm, pct:37.5, color:'#D8C3A5'},{label: t.lab_pie_other, pct:42.5, color:'#004030'}];
   let cum = 0;
   const slices = data.map((d,i)=>{const start=cum; cum+=d.pct; return {...d,start,end:cum,i};});
   const toXY = (pct)=>{const a=(pct/100)*2*Math.PI-Math.PI/2; return [50+40*Math.cos(a),50+40*Math.sin(a)];};
   return (
-    <div className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700">
-      <h4 className="font-serif font-bold text-lg text-[#004030] dark:text-[#D8C3A5] mb-4">{lang==='zh'?'績效差異來源分佈':'Performance Variance Decomposition'}</h4>
+    <div className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700 w-full mb-6 no-select">
+      <h4 className="font-serif font-bold text-lg text-bcg-green dark:text-bcg-gold mb-4">{t.lab_pie_title}</h4>
       <div className="flex flex-col md:flex-row items-center gap-6">
         <svg viewBox="0 0 100 100" className="w-48 h-48">
           {slices.map(s=>{const [x1,y1]=toXY(s.start);const [x2,y2]=toXY(s.end);const large=s.pct>50?1:0;
@@ -513,7 +451,7 @@ const PerformancePieLab = ({lang}) => {
         </svg>
         <div className="space-y-2">{data.map((d,i)=>(
           <div key={i} className={`flex items-center gap-2 text-sm transition-all ${hover===i?'font-bold':''}`} onMouseEnter={()=>setHover(i)} onMouseLeave={()=>setHover(null)}>
-            <div className="w-4 h-4 rounded" style={{background:d.color}}/><span>{d.label}: ~{d.pct}%</span>
+            <div className="w-4 h-4 rounded" style={{background:d.color}}/><span className="text-slate-800 dark:text-slate-200">{d.label}: ~{d.pct}%</span>
           </div>
         ))}</div>
       </div>
@@ -521,7 +459,7 @@ const PerformancePieLab = ({lang}) => {
   );
 };
 
-const ROICComparisonLab = ({lang}) => {
+const ROICComparisonLab = ({lang, t}) => {
   const years = [1994,1996,1998,2000,2002,2004,2006,2008];
   const walmart = [12,14,15.5,14.5,14,14,14.5,14];
   const target = [11,12.5,13,12,10,9.5,10,12];
@@ -530,8 +468,8 @@ const ROICComparisonLab = ({lang}) => {
   const toY = v => h - (v/maxV)*h;
   const mkPath = (arr) => arr.map((v,i)=>`${i===0?'M':'L'}${(i/(years.length-1))*w_chart},${toY(v)}`).join(' ');
   return (
-    <div className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700">
-      <h4 className="font-serif font-bold text-lg text-[#004030] dark:text-[#D8C3A5] mb-4">{lang==='zh'?'零售三巨頭 ROIC 趨勢 (1994–2008)':'Retail Giants ROIC Trends (1994–2008)'}</h4>
+    <div className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700 no-select">
+      <h4 className="font-serif font-bold text-lg text-bcg-green dark:text-bcg-gold mb-4">{t.lab_line_title}</h4>
       <div className="overflow-x-auto"><svg viewBox={`-40 -10 ${w_chart+60} ${h+40}`} className="w-full max-w-md">
         {[0,5,10,15].map(v=><g key={v}><line x1="0" y1={toY(v)} x2={w_chart} y2={toY(v)} stroke="#e2e8f0" strokeWidth="0.5"/><text x="-5" y={toY(v)+3} textAnchor="end" fontSize="8" fill="#94a3b8">{v}%</text></g>)}
         <path d={mkPath(walmart)} fill="none" stroke="#2563eb" strokeWidth="2"/><path d={mkPath(target)} fill="none" stroke="#ea580c" strokeWidth="2"/><path d={mkPath(costco)} fill="none" stroke="#6b7280" strokeWidth="2"/>
@@ -542,42 +480,11 @@ const ROICComparisonLab = ({lang}) => {
   );
 };
 
-const StrategyEvolutionLab = ({lang}) => {
-  const eras = lang==='zh'?[
-    {yr:'1950s',title:'財務預算',desc:'營運預算、DCF 資本預算'},
-    {yr:'1960s',title:'企業規劃',desc:'基於中期經濟預測的企業計畫'},
-    {yr:'1980s',title:'策略管理興起',desc:'產業分析與競爭定位（Porter）'},
-    {yr:'1990s',title:'追求競爭優勢',desc:'資源基礎觀點、股東價值極大化'},
-    {yr:'2000s+',title:'適應動盪',desc:'數位科技、策略創新、策略聯盟、永續責任'}
-  ]:[
-    {yr:'1950s',title:'Financial Budgeting',desc:'Operational budgets, DCF capital budgeting'},
-    {yr:'1960s',title:'Corporate Planning',desc:'Corporate plans based on medium-term forecasts'},
-    {yr:'1980s',title:'Strategic Management',desc:'Industry analysis & competitive positioning (Porter)'},
-    {yr:'1990s',title:'Competitive Advantage',desc:'Resource-based view, shareholder value maximization'},
-    {yr:'2000s+',title:'Adapting to Turbulence',desc:'Digital tech, strategic innovation, alliances, sustainability'}
-  ];
-  return (
-    <div className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700">
-      <h4 className="font-serif font-bold text-lg text-[#004030] dark:text-[#D8C3A5] mb-4">{lang==='zh'?'策略管理演進時間軸':'Evolution of Strategic Management'}</h4>
-      <div className="relative border-l-2 border-[#D8C3A5] ml-4 space-y-4">
-        {eras.map((e,i)=>(
-          <div key={i} className="pl-8 relative">
-            <div className="absolute -left-[13px] top-1 w-6 h-6 rounded-full bg-[#004030] text-[#D8C3A5] flex items-center justify-center text-[9px] font-bold">{i+1}</div>
-            <div className="text-xs text-[#D8C3A5] font-bold">{e.yr}</div>
-            <div className="font-bold text-sm text-slate-800 dark:text-slate-200">{e.title}</div>
-            <div className="text-xs text-slate-500 dark:text-slate-400">{e.desc}</div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-};
-
-const StrategyLevelsLab = ({lang}) => {
+const StrategyLevelsLab = ({lang, t}) => {
   const labels = lang==='zh'?{corp:'企業策略\n(Where?)',bus:'事業策略\n(How?)',func:'功能策略\n(How to implement?)',hq:'總部',sbu:'事業單位',fn:'功能部門'}:{corp:'Corporate Strategy\n(Where?)',bus:'Business Strategy\n(How?)',func:'Functional Strategy\n(How to implement?)',hq:'HQ',sbu:'SBU',fn:'Function'};
   return (
-    <div className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700">
-      <h4 className="font-serif font-bold text-lg text-[#004030] dark:text-[#D8C3A5] mb-4">{lang==='zh'?'策略層級結構':'Strategy Hierarchy'}</h4>
+    <div className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700 no-select">
+      <h4 className="font-serif font-bold text-lg text-bcg-green dark:text-bcg-gold mb-4">{t.lab_level_title}</h4>
       <div className="flex flex-col items-center gap-3">
         {[{bg:'bg-[#004030]',text:'text-[#D8C3A5]',label:labels.hq,sub:labels.corp.split('\n')[0],q:labels.corp.split('\n')[1]||''},
           {bg:'bg-[#D8C3A5]',text:'text-[#004030]',label:labels.sbu,sub:labels.bus.split('\n')[0],q:labels.bus.split('\n')[1]||''},
@@ -589,156 +496,296 @@ const StrategyLevelsLab = ({lang}) => {
             <div className="text-xs italic opacity-70">{lv.q}</div>
           </div>
         ))}
-        <div className="text-xs text-slate-400 mt-1">▲ {lang==='zh'?'策略範疇由上而下遞減，執行細節由下而上遞增':'Scope narrows top-down; implementation detail increases bottom-up'}</div>
+        <div className="text-xs text-slate-400 mt-1">{t.lab_level_desc}</div>
       </div>
     </div>
   );
 };
 
-const TOTAL = 9; // M0 + M1-M5 + M6(resources) + M7(lab) + M8(analytics)
-const N = 5; // learning modules count
+const NPVCalculatorLab = ({lang, t}) => {
+  const [rate, setRate] = useState(10);
+  const [initial, setInitial] = useState(1000);
+  const [cf, setCf] = useState(400);
 
-const FlipCard = ({ front, back, t }) => {
-  const [flipped, setFlipped] = useState(false);
+  const years = [1, 2, 3, 4];
+  const presentValues = years.map(y => cf / Math.pow(1 + rate/100, y));
+  const npv = -initial + presentValues.reduce((a, b) => a + b, 0);
+
   return (
-    <div className="perspective cursor-pointer h-36" onClick={() => setFlipped(!flipped)}>
-      <div className={`transform-style-3d relative w-full h-full transition-transform duration-500 ${flipped ? 'rotate-y-180' : ''}`}>
-        <div className="backface-hidden absolute inset-0 bg-white dark:bg-slate-800 rounded-xl p-4 flex flex-col items-center justify-center border border-slate-200 dark:border-slate-700 shadow-sm">
-          <p className="font-serif font-bold text-center text-[#004030] dark:text-[#D8C3A5] text-sm whitespace-pre-line">{front}</p>
-          <p className="text-xs text-slate-400 mt-2">{t.flip_prompt}</p>
+    <div className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700 w-full mt-6 no-select">
+      <h4 className="font-serif font-bold text-lg text-bcg-green dark:text-bcg-gold mb-4">{t.lab_npv_title}</h4>
+      <div className="grid md:grid-cols-2 gap-8">
+        <div className="space-y-4">
+          <div>
+            <label className="text-sm font-bold text-slate-600 dark:text-slate-300 block mb-1">
+              {t.lab_npv_rate}: {rate}%
+            </label>
+            <input type="range" min="1" max="25" value={rate} onChange={e=>setRate(Number(e.target.value))} className="w-full accent-bcg-green dark:accent-bcg-gold"/>
+          </div>
+          <div>
+            <label className="text-sm font-bold text-slate-600 dark:text-slate-300 block mb-1">
+              {t.lab_npv_init}: ${initial}
+            </label>
+            <input type="range" min="100" max="3000" step="100" value={initial} onChange={e=>setInitial(Number(e.target.value))} className="w-full accent-bcg-green dark:accent-bcg-gold"/>
+          </div>
+          <div>
+            <label className="text-sm font-bold text-slate-600 dark:text-slate-300 block mb-1">
+              {t.lab_npv_cf}: ${cf}
+            </label>
+            <input type="range" min="100" max="1500" step="50" value={cf} onChange={e=>setCf(Number(e.target.value))} className="w-full accent-bcg-green dark:accent-bcg-gold"/>
+          </div>
         </div>
-        <div className="backface-hidden rotate-y-180 absolute inset-0 bg-[#004030] dark:bg-slate-700 rounded-xl p-4 flex items-center justify-center">
-          <p className="text-sm text-center text-[#D8C3A5] dark:text-slate-200 leading-relaxed">{back}</p>
+        <div className="flex flex-col justify-center items-center bg-slate-50 dark:bg-slate-900 rounded-lg p-6">
+          <div className="text-sm text-slate-500 mb-2">{t.lab_npv_est}</div>
+          <div className={`text-4xl font-black font-serif ${npv >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+            {npv >= 0 ? '+' : ''}{npv.toFixed(2)}
+          </div>
+          <div className="text-xs text-slate-500 mt-4 text-center">
+            {npv >= 0 ? t.lab_npv_good : t.lab_npv_bad}
+          </div>
         </div>
       </div>
     </div>
   );
 };
 
-const ModuleQuiz = ({ questions, t, moduleId, onQuizSubmit }) => {
+
+// --- Component: Sequential Flip Cards (2 at a time) ---
+const SequentialFlipCards = ({ terms, t, onUpdateProgress }) => {
+  if (!terms || terms.length === 0) return null;
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [flippedStates, setFlippedStates] = useState({});
+
+  useEffect(() => {
+    onUpdateProgress(Math.min(currentIndex + 2, terms.length), terms.length);
+  }, [currentIndex, terms.length]);
+
+  const handleNext = () => {
+    if (currentIndex + 2 < terms.length) {
+      setCurrentIndex(currentIndex + 2);
+      setFlippedStates({});
+    }
+  };
+  const handleRetry = () => { setCurrentIndex(0); setFlippedStates({}); };
+  const toggleFlip = (idx) => setFlippedStates({...flippedStates, [idx]: !flippedStates[idx]});
+
+  const currentCards = terms.slice(currentIndex, currentIndex + 2);
+
+  return (
+    <div className="mt-6 border border-slate-200 dark:border-slate-700 rounded-xl p-4 bg-slate-50 dark:bg-slate-800/50">
+      <div className="flex justify-between items-center mb-4">
+        <span className="text-sm font-bold text-bcg-green dark:text-bcg-gold">{t.analytics_cards.split(' ')[0]}: {Math.min(currentIndex + 2, terms.length)} / {terms.length}</span>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {currentCards.map((term, i) => {
+          const actualIdx = currentIndex + i;
+          const isFlipped = flippedStates[actualIdx];
+          return (
+             <div key={actualIdx} className="perspective cursor-pointer h-48 no-select" onClick={() => toggleFlip(actualIdx)}>
+              <div className={`transform-style-3d relative w-full h-full transition-transform duration-500 ${isFlipped ? 'rotate-y-180' : ''}`}>
+                <div className="backface-hidden absolute inset-0 bg-white dark:bg-slate-800 rounded-xl p-4 flex flex-col items-center justify-center border border-slate-200 dark:border-slate-700 shadow-sm">
+                  <p className="font-serif font-bold text-center text-bcg-green dark:text-bcg-gold text-lg px-2">{term.front}</p>
+                  <p className="text-xs text-slate-400 mt-4">{t.flip_prompt}</p>
+                </div>
+                <div className="backface-hidden rotate-y-180 absolute inset-0 bg-bcg-green dark:bg-slate-700 rounded-xl p-6 flex flex-col items-center justify-center overflow-y-auto">
+                  <p className="text-sm text-center text-bcg-gold dark:text-slate-200 leading-relaxed">{term.back}</p>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="flex justify-end gap-3 mt-4 no-select">
+        <button onClick={handleRetry} className="px-4 py-2 border border-bcg-green dark:border-bcg-gold text-bcg-green dark:text-bcg-gold rounded-lg hover:bg-bcg-green/10 text-sm font-semibold transition-colors">{t.retry}</button>
+        <button onClick={handleNext} disabled={currentIndex + 2 >= terms.length} className="px-4 py-2 bg-bcg-green dark:bg-bcg-gold text-white dark:text-bcg-green rounded-lg hover:opacity-90 disabled:opacity-50 text-sm font-semibold transition-colors">{t.next_btn}</button>
+      </div>
+    </div>
+  );
+};
+
+// --- Component: Sequential Quiz (2 at a time) ---
+const SequentialQuiz = ({ questions, t, moduleId, onQuizSubmit }) => {
+  if (!questions || questions.length === 0) return null;
+  const [currentIndex, setCurrentIndex] = useState(0);
   const [selected, setSelected] = useState({});
   const [submitted, setSubmitted] = useState(false);
-  const [quizIndices] = useState(() =>
-    [...Array(questions.length).keys()].sort(() => Math.random() - 0.5).slice(0, 4)
-  );
-  const [shuffledMaps] = useState(() =>
-    quizIndices.map(qIdx => {
-      const n = questions[qIdx].opts.length;
-      return [...Array(n).keys()].sort(() => Math.random() - 0.5);
-    })
-  );
-  const getResults = () => {
-    const wrongIdxs = [];
+
+  const [quizIndices, setQuizIndices] = useState([]);
+  const [shuffledMaps, setShuffledMaps] = useState([]);
+
+  const initQuiz = useCallback(() => {
+    const qIds = [...Array(questions.length).keys()].sort(() => Math.random() - 0.5);
+    setQuizIndices(qIds);
+    setShuffledMaps(qIds.map(idx => [...Array(questions[idx].opts.length).keys()].sort(() => Math.random() - 0.5)));
+    setCurrentIndex(0);
+    setSelected({});
+    setSubmitted(false);
+  }, [questions]);
+
+  useEffect(() => { initQuiz(); }, [initQuiz]);
+
+  const currentBatchIdxs = quizIndices.slice(currentIndex, currentIndex + 2);
+  
+  const handleSubmitBatch = () => {
+    const batchAnswered = currentBatchIdxs.every((_, i) => selected[currentIndex + i] !== undefined);
+    if (!batchAnswered) return;
+    setSubmitted(true);
+    
     let correct = 0;
-    quizIndices.forEach((qIdx, qi) => {
-      const displayIdx = selected[qi];
-      const originalIdx = shuffledMaps[qi][displayIdx];
+    const wrongIdxs = [];
+    currentBatchIdxs.forEach((qIdx, i) => {
+      const displayIdx = selected[currentIndex + i];
+      const originalIdx = shuffledMaps[currentIndex + i][displayIdx];
       if (originalIdx === questions[qIdx].ans) correct++;
       else wrongIdxs.push(qIdx);
     });
-    return { correct, wrongIdxs };
+    onQuizSubmit(moduleId, correct, currentBatchIdxs.length, wrongIdxs, currentIndex + 2 >= questions.length);
   };
-  const handleSubmit = () => {
-    if (Object.keys(selected).length < quizIndices.length) return;
-    const { correct, wrongIdxs } = getResults();
-    setSubmitted(true);
-    onQuizSubmit(moduleId, correct, quizIndices.length, wrongIdxs);
+
+  const handleNextBatch = () => {
+    setCurrentIndex(currentIndex + 2);
+    setSubmitted(false);
   };
-  const handleRetry = () => { setSelected({}); setSubmitted(false); };
-  const correctCount = submitted ? getResults().correct : 0;
+
+  if (quizIndices.length === 0) return null;
+
   return (
-    <div className="mt-8 bg-slate-50 dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-700">
-      <h3 className="font-serif font-bold text-xl text-[#004030] dark:text-[#D8C3A5] mb-6 flex items-center">
-        <IconBookOpen size={20} className="mr-2"/>{t.quiz_title}
+    <div className="mt-8 bg-slate-50 dark:bg-slate-900/50 rounded-2xl p-4 sm:p-6 border border-slate-200 dark:border-slate-700">
+      <h3 className="font-serif font-bold text-xl text-bcg-green dark:text-bcg-gold mb-4 flex items-center justify-between no-select">
+        <span>{t.quiz_title}</span>
+        <span className="text-sm font-sans font-bold opacity-80">{currentIndex + 1}-{Math.min(currentIndex + 2, questions.length)} / {questions.length}</span>
       </h3>
-      {quizIndices.map((qIdx, qi) => {
+      {currentBatchIdxs.map((qIdx, i) => {
+        const absoluteIdx = currentIndex + i;
         const q = questions[qIdx];
-        const sMap = shuffledMaps[qi]; // e.g. [2,0,3,1] means display order
+        const sMap = shuffledMaps[absoluteIdx];
+        const displayIdxSelected = selected[absoluteIdx];
+        const originalIdxSelected = displayIdxSelected !== undefined ? sMap[displayIdxSelected] : null;
+        const isCorrect = originalIdxSelected === q.ans;
+
         return (
           <div key={qIdx} className="mb-6">
-            <p className="font-semibold text-slate-800 dark:text-slate-200 mb-3">{qi+1}. {q.q}</p>
+            <p className="font-semibold text-slate-800 dark:text-slate-200 mb-3 no-select">{absoluteIdx + 1}. {q.q}</p>
             <div className="space-y-2">
               {sMap.map((origIdx, displayIdx) => {
                 const opt = q.opts[origIdx];
+                const isSelected = displayIdxSelected === displayIdx;
                 const isCorrectAnswer = origIdx === q.ans;
-                const isSelected = selected[qi] === displayIdx;
-                let cls = "w-full text-left px-4 py-2.5 rounded-lg border text-sm transition-colors ";
+                let cls = "w-full text-left px-4 py-2.5 rounded-lg border text-sm transition-colors no-select ";
+                
                 if (!submitted) {
-                  cls += isSelected ? "border-[#004030] bg-[#004030]/10 dark:bg-[#D8C3A5]/10 text-[#004030] dark:text-[#D8C3A5] font-semibold" : "border-slate-200 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300";
+                  cls += isSelected ? "border-bcg-green bg-bcg-green/10 dark:bg-bcg-gold/10 text-bcg-green dark:text-bcg-gold font-bold" : "border-slate-200 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300";
                 } else {
-                  if (isCorrectAnswer) cls += "border-green-500 bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 font-semibold";
-                  else if (isSelected) cls += "border-red-400 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400";
-                  else cls += "border-slate-200 dark:border-slate-600 text-slate-500 dark:text-slate-500";
+                  if (isCorrectAnswer) cls += "border-green-500 bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 font-bold";
+                  else if (isSelected) cls += "border-red-400 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 font-bold";
+                  else cls += "border-slate-200 dark:border-slate-600 text-slate-500 opacity-50";
                 }
-                return <button key={displayIdx} className={cls} onClick={() => !submitted && setSelected({...selected, [qi]: displayIdx})}>{opt}</button>;
+                return <button key={displayIdx} className={cls} onClick={() => !submitted && setSelected({...selected, [absoluteIdx]: displayIdx})}>{opt}</button>;
               })}
             </div>
-            {submitted && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400 italic">{t.explanation}：{q.exp}</p>}
+            {submitted && (
+              <div className={`mt-3 p-4 rounded-lg text-sm ${isCorrect ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300' : 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300'}`}>
+                <span className="font-bold block mb-1">{isCorrect ? `✓ ${t.quiz_correct_fb}` : `✗ ${t.quiz_incorrect_fb}`}</span>
+                {t.explanation}：{q.exp}
+              </div>
+            )}
           </div>
         );
       })}
-      {!submitted ? (
-        <button onClick={handleSubmit} disabled={Object.keys(selected).length < quizIndices.length}
-          className="px-6 py-2.5 bg-[#004030] dark:bg-[#D8C3A5] text-white dark:text-[#004030] font-bold rounded-lg disabled:opacity-40 hover:bg-[#002b20] dark:hover:bg-white transition-colors">
-          {t.submit}
-        </button>
-      ) : (
-        <div className="flex items-center space-x-4">
-          <span className="font-bold text-lg text-[#004030] dark:text-[#D8C3A5]">{t.score}：{correctCount} / {quizIndices.length}</span>
-          <button onClick={handleRetry} className="px-4 py-2 border border-[#004030] dark:border-[#D8C3A5] text-[#004030] dark:text-[#D8C3A5] rounded-lg hover:bg-[#004030]/10 text-sm font-semibold transition-colors">{t.retry}</button>
-        </div>
-      )}
+      
+      <div className="flex gap-3 no-select">
+        {!submitted ? (
+          <button onClick={handleSubmitBatch} disabled={currentBatchIdxs.some((_,i)=>selected[currentIndex+i]===undefined)} className="px-6 py-2.5 bg-bcg-green dark:bg-bcg-gold text-white dark:text-bcg-green font-bold rounded-lg disabled:opacity-40 hover:opacity-90 transition-colors">
+            {t.submit}
+          </button>
+        ) : (
+          <>
+            <button onClick={initQuiz} className="px-4 py-2 border border-bcg-green dark:border-bcg-gold text-bcg-green dark:text-bcg-gold rounded-lg hover:bg-bcg-green/10 text-sm font-semibold transition-colors">{t.retry}</button>
+            {currentIndex + 2 < questions.length && (
+              <button onClick={handleNextBatch} className="px-6 py-2.5 bg-bcg-green dark:bg-bcg-gold text-white dark:text-bcg-green font-bold rounded-lg hover:opacity-90 transition-colors">{t.next_btn}</button>
+            )}
+          </>
+        )}
+      </div>
     </div>
   );
 };
 
+// --- Main App ---
 function App() {
-  const STORAGE_KEY = 'smmc_strategy_analytics';
-  const loadSaved = () => {
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) return JSON.parse(raw);
-    } catch(e) {}
-    return null;
-  };
+  const STORAGE_KEY = 'smmc_v4_analytics_final';
+  const loadSaved = () => { try { const r = window.localStorage.getItem(STORAGE_KEY); if(r) return JSON.parse(r); } catch(e){} return null; };
   const saved = loadSaved();
-  const [lang, setLang] = useState('zh');
-  const [isDark, setIsDark] = useState(false);
-  const [module, setModule] = useState(0);
+  
+  const [lang, setLang] = useState('en');
+  const [isDark, setIsDark] = useState(true);
+  const [module, setModule] = useState(0); 
   const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef(null);
-  useEffect(() => {
-    if (!menuOpen) return;
-    const handler = (e) => { if (menuRef.current && !menuRef.current.contains(e.target)) setMenuOpen(false); };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, [menuOpen]);
   const [ttsState, setTtsState] = useState('idle');
+  const [toastMsg, setToastMsg] = useState('');
+  const [blocked, setBlocked] = useState(false);
+  
   const [studentInfo, setStudentInfo] = useState(saved?.studentInfo || { group:'', dept:'', id:'', name:'' });
   const [analytics, setAnalytics] = useState(saved?.analytics || {
-    time: Array(N).fill(0), clicks: Array(N).fill(0),
-    quizCorrect: Array(N).fill(0), quizTotal: Array(N).fill(0)
+    time: Array(TOTAL_MODULES).fill(0), clicks: Array(TOTAL_MODULES).fill(0),
+    quizCorrect: Array(TOTAL_MODULES).fill(0), quizTotal: Array(TOTAL_MODULES).fill(0),
+    cardsRead: Array(TOTAL_MODULES).fill(0), cardsTotal: Array(TOTAL_MODULES).fill(0)
   });
-  const [wrongQs, setWrongQs] = useState(saved?.wrongQs || Array.from({length:N},()=>[]));
-  const contentRef = useRef(null);
+  
   const timerRef = useRef(null);
   const t = dict[lang];
 
-  // localStorage auto-save
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ analytics, studentInfo, wrongQs }));
-    } catch(e) {}
-  }, [analytics, studentInfo, wrongQs]);
+  const sanitizeText = (txt) => DOMPurify.sanitize(txt, { ALLOWED_TAGS: ['b','i','em','strong','a'], ALLOWED_ATTR: ['href','target'] });
 
-  const handleClearData = () => {
-    if (!window.confirm(t.analytics_clear_confirm)) return;
-    const fresh = { time: Array(N).fill(0), clicks: Array(N).fill(0), quizCorrect: Array(N).fill(0), quizTotal: Array(N).fill(0) };
-    setAnalytics(fresh);
-    setStudentInfo({ group:'', dept:'', id:'', name:'' });
-    setWrongQs(Array.from({length:N},()=>[]));
-    try { window.localStorage.removeItem(STORAGE_KEY); } catch(e) {}
+  const displayToast = (msg) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(''), 3000);
   };
+
+  useEffect(() => {
+    // 1. Domain Lock
+    const host = window.location.hostname;
+    const isAllowed = ['lolopodcast.github.io', 'localhost', '127.0.0.1', ''].includes(host) || host.includes('scf.usercontent.goog') || host.includes('googleusercontent');
+
+    if (!isAllowed) {
+      try {
+        window.location.href = 'https://www.ibs.ncnu.edu.tw/index.php/faculty/tenured-professor/299-smlo';
+      } catch (e) {
+        setBlocked(true);
+      }
+    }
+
+    // 2. DevTools & Right Click Blocker (Smart)
+    const handleContextMenu = (e) => {
+      const selection = window.getSelection().toString();
+      if (selection.length > 0) return;
+      e.preventDefault();
+      displayToast("Intellectual Property of Prof. Shihmin Lo");
+    };
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'F12' || (e.ctrlKey && (e.key === 'u' || e.key === 'U')) || (e.ctrlKey && e.shiftKey && ['I','J','C','i','j','c'].includes(e.key))) {
+        e.preventDefault();
+        displayToast("Intellectual Property of Prof. Shihmin Lo");
+      }
+    };
+
+    document.addEventListener('contextmenu', handleContextMenu);
+    document.addEventListener('keydown', handleKeyDown);
+
+    try {
+      if (window.top !== window.self) {
+        window.top.location = window.self.location;
+      }
+    } catch (e) {
+      console.warn("Frame busting prevented by sandbox.");
+    }
+
+    return () => {
+      document.removeEventListener('contextmenu', handleContextMenu);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
 
   useEffect(() => {
     if (isDark) document.documentElement.classList.add('dark');
@@ -746,38 +793,68 @@ function App() {
   }, [isDark]);
 
   useEffect(() => {
+    try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ analytics, studentInfo })); } catch(e){}
+  }, [analytics, studentInfo]);
+
+  useEffect(() => {
     window.speechSynthesis && window.speechSynthesis.cancel();
     setTtsState('idle');
     window.scrollTo({top: 0, behavior: 'smooth'});
     if (timerRef.current) clearInterval(timerRef.current);
-    const mIdx = module - 1;
-    if (mIdx >= 0 && mIdx < N) {
-      timerRef.current = setInterval(() => {
-        setAnalytics(a => { const t2 = [...a.time]; t2[mIdx]++; return {...a, time: t2}; });
-      }, 1000);
-    }
+    timerRef.current = setInterval(() => {
+      setAnalytics(a => { const t2 = [...a.time]; t2[module]++; return {...a, time: t2}; });
+    }, 1000);
     return () => clearInterval(timerRef.current);
   }, [module]);
 
-  const handleClick = () => {
-    const mIdx = module - 1;
-    if (mIdx >= 0 && mIdx < N) setAnalytics(a => { const c = [...a.clicks]; c[mIdx]++; return {...a, clicks: c}; });
+  const handleInteraction = () => setAnalytics(a => { const c = [...a.clicks]; c[module]++; return {...a, clicks: c}; });
+
+  const handleQuizUpdate = (modId, correctAdd, totalAdd, wrongIdxs, isFinal) => {
+    setAnalytics(a => {
+      const qc = [...a.quizCorrect]; const qt = [...a.quizTotal];
+      // Keep max to prevent inflating scores via retry spam
+      qc[modId] = Math.max(qc[modId] || 0, correctAdd); 
+      qt[modId] = Math.max(qt[modId] || 0, totalAdd); 
+      return {...a, quizCorrect: qc, quizTotal: qt};
+    });
   };
 
-  const handleQuizSubmit = (modId, correct, total, wrongIdxs) => {
-    const mIdx = modId - 1;
-    if (mIdx >= 0 && mIdx < N) {
-      setAnalytics(a => {
-        const qc = [...a.quizCorrect]; const qt = [...a.quizTotal];
-        qc[mIdx] = correct; qt[mIdx] = total;
-        return {...a, quizCorrect: qc, quizTotal: qt};
-      });
-      setWrongQs(prev => {
-        const next = [...prev];
-        next[mIdx] = wrongIdxs || [];
-        return next;
-      });
+  const handleCardUpdate = (modId, read, total) => {
+    setAnalytics(a => {
+      const cr = [...a.cardsRead]; const ct = [...a.cardsTotal];
+      cr[modId] = Math.max(cr[modId] || 0, read); ct[modId] = total;
+      return {...a, cardsRead: cr, cardsTotal: ct};
+    });
+  };
+
+  const handleExportCSV = () => {
+    if (!studentInfo.group || !studentInfo.id || !studentInfo.name) {
+      displayToast(t.analytics_fill_required);
+      return;
     }
+    
+    const dateStr = new Date().toISOString().split('T')[0];
+    const brandStr = "SMMC";
+    // Target Format: (網頁品牌 +) 主標題* + (組別 + 學號+) 姓名* + 匯出日期*
+    const fileName = `${brandStr}_卓越績效與策略的本質_${studentInfo.group}_${studentInfo.id}_${studentInfo.name}_${dateStr}.csv`;
+    
+    let csvContent = "data:text/csv;charset=utf-8,\uFEFF";
+    csvContent += "Module,Time Spent(s),Interactions(Clicks),Cards Read,Cards Total,Quiz Correct,Quiz Total\n";
+    
+    for (let m = 1; m <= 5; m++) {
+      const title = dict.zh[`m${m}_nav`]; // Use standard ZH title for CSV consistency
+      csvContent += `"${title}",${analytics.time[m]},${analytics.clicks[m]},${analytics.cardsRead[m]},${analytics.cardsTotal[m]},${analytics.quizCorrect[m]},${analytics.quizTotal[m]}\n`;
+    }
+    
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute("download", fileName);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    
+    displayToast(t.analytics_export_success);
   };
 
   const handleTTS = (action) => {
@@ -787,25 +864,27 @@ function App() {
     if (action === 'play') {
       if (ttsState === 'paused') { window.speechSynthesis.resume(); setTtsState('playing'); return; }
       window.speechSynthesis.cancel();
-      const sep = lang === 'zh' ? '。 ' : '. ';
+      
+      const mk = `m${module}`;
       let texts = [];
+      
       if (module === 0) {
-        texts = [t.m0_title, t.m0_intro, t.m0_why, t.m0_why_desc, ...(t.m0_stats||[]).map(s=>`${s.label}: ${s.val}`), ...(t.m0_modules||[]).map(m=>`${m.title}. ${m.desc}`)].filter(Boolean);
-      } else if (module >= 1 && module <= N) {
-        const mk = `m${module}`;
-        texts = [t[`${mk}_title`], t[`${mk}_p1`], t[`${mk}_p2`], t[`${mk}_p3`], ...(t[`${mk}_cards`]||[]).map(c=>`${c.title}. ${c.desc}`), ...(t[`${mk}_timeline`]||[]).map(s=>`${s.title}. ${s.desc}`), ...(t[`${mk}_terms`]||[]).flatMap(term=>[term.front, term.back])].filter(Boolean);
-      } else if (module === N+1) { texts = [t.m6_title, t.m6_desc].filter(Boolean); }
-      else if (module === N+2) { texts = [t.mlab_title, t.mlab_desc].filter(Boolean); }
-      else { texts = [t.analytics_title, t.analytics_desc, t.analytics_saved, t.analytics_weakness_title, t.analytics_weakness_desc, t.analytics_all_pass].filter(Boolean); }
-      const text = texts.join(sep);
-      const utterance = new SpeechSynthesisUtterance(text);
+        texts = [t[`${mk}_title`], t.hl_title, t.m0_hl, ...t.m0_p, t.wrap_title, t.m0_wrap, lang === 'zh' ? "SMMC 策略思維全景圖" : "SMMC Strategic Thinking Landscape"];
+      } else if (module >= 1 && module <= 5) {
+        texts = [t[`${mk}_title`], t.hl_title, t[`${mk}_hl`], ...t[`${mk}_p`], t.wrap_title, t[`${mk}_wrap`]];
+      } else {
+        texts = [t[`${mk}_title`], t[`${mk}_desc`]];
+      }
+      
+      const utterance = new SpeechSynthesisUtterance(texts.join('。 '));
       utterance.rate = 0.95;
       const voices = window.speechSynthesis.getVoices();
+      
       if (lang === 'zh') {
-        const v = voices.find(v=>v.lang==='zh-TW'&&v.name.includes('Yating')) || voices.find(v=>v.lang==='zh-TW') || voices.find(v=>v.lang.startsWith('zh'));
+        const v = voices.find(v=>v.lang==='zh-TW'&&v.name.includes('Yating')) || voices.find(v=>v.lang==='zh-TW');
         if (v) utterance.voice = v; utterance.lang = 'zh-TW';
       } else {
-        const v = voices.find(v=>v.lang==='en-GB'&&v.name.includes('Daniel')) || voices.find(v=>v.lang==='en-GB') || voices.find(v=>v.lang.startsWith('en'));
+        const v = voices.find(v=>v.lang==='en-GB'&&(v.name.includes('Male')||v.name.includes('Daniel'))) || voices.find(v=>v.lang==='en-GB');
         if (v) utterance.voice = v; utterance.lang = 'en-GB';
       }
       utterance.onend = () => setTtsState('idle');
@@ -815,457 +894,267 @@ function App() {
     }
   };
 
-  const handleExportCSV = () => {
-    const BOM = '\uFEFF';
-    const mNavKeys = ['m1_nav','m2_nav','m3_nav','m4_nav','m5_nav'];
-    const mQKeys = ['m1_q','m2_q','m3_q','m4_q','m5_q'];
-    const fmtT = (s) => { const m=Math.floor(s/60); const ss=s%60; return m>0?`${m}m${ss}s`:`${ss}s`; };
-    const getStatusLabel = (i) => {
-      if (analytics.quizTotal[i] > 0) return t.analytics_completed;
-      if (analytics.time[i] > 0 || analytics.clicks[i] > 0) return t.analytics_in_progress;
-      return t.analytics_not_started;
-    };
-    const getWrongQTexts = (i) => {
-      if (!wrongQs[i] || wrongQs[i].length === 0) return '-';
-      const qs = t[mQKeys[i]];
-      return wrongQs[i].map(qIdx => qs[qIdx]?.q || '').filter(Boolean).join(' | ');
-    };
-    const rows = [
-      [t.analytics_group, t.analytics_dept, t.analytics_id, t.analytics_name],
-      [studentInfo.group, studentInfo.dept, studentInfo.id, studentInfo.name],[],
-      [t.analytics_module, t.analytics_status, t.analytics_time, t.analytics_clicks, t.analytics_acc, t.analytics_correct_ans_total, t.analytics_wrong_questions],
-      ...Array.from({length:N},(_,i) => {
-        const acc = analytics.quizTotal[i]>0 ? Math.round(analytics.quizCorrect[i]/analytics.quizTotal[i]*100)+'%' : t.analytics_no_data;
-        const ans = analytics.quizTotal[i]>0 ? `${analytics.quizCorrect[i]}/${analytics.quizTotal[i]}/8` : t.analytics_no_data;
-        const wq = getWrongQTexts(i);
-        return [t[mNavKeys[i]], getStatusLabel(i), fmtT(analytics.time[i]), analytics.clicks[i]+t.analytics_times, acc, ans, `"${wq}"`];
-      })
-    ];
-    const csv = BOM + rows.map(r=>r.join(',')).join('\n');
-    const today = new Date().toISOString().slice(0,10).replace(/-/g,'');
-    const safeName = (studentInfo.name || 'student').replace(/[^a-zA-Z0-9\u4e00-\u9fff]/g, '_');
-    const fileName = `SMMC_${safeName}_${today}.csv`;
-    const a = document.createElement('a'); a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
-    a.download = fileName; a.click();
-  };
+  if (blocked) {
+    return <div className="min-h-screen flex items-center justify-center bg-slate-900 text-white font-serif text-2xl">Access Denied: Intellectual Property of Prof. Shihmin Lo</div>;
+  }
 
-  const modulesList = [
-    {id:0, icon:<IconFlag size={16}/>, title:t.m0_nav},
-    {id:1, icon:<IconTrendingUp size={16}/>, title:t.m1_nav},
-    {id:2, icon:<IconBookOpen size={16}/>, title:t.m2_nav},
-    {id:3, icon:<IconLayers size={16}/>, title:t.m3_nav},
-    {id:4, icon:<IconCpu size={16}/>, title:t.m4_nav},
-    {id:5, icon:<IconZap size={16}/>, title:t.m5_nav},
-    {id:6, icon:<IconGlobe size={16}/>, title:t.m6_nav},
-    {id:7, icon:<IconZapLab size={16}/>, title:t.mlab_nav},
-    {id:8, icon:<IconBarChart2 size={16}/>, title:t.analytics_title}
-  ];
-
-  const renderNavBottom = () => (
-    <div className="mt-12 flex justify-between items-center pt-8 border-t border-slate-300 dark:border-slate-700">
-      <button onClick={()=>setModule(Math.max(0,module-1))} disabled={module===0} className="px-6 py-3 font-serif font-bold text-slate-500 hover:text-[#004030] dark:hover:text-[#D8C3A5] disabled:opacity-0 transition-colors flex items-center uppercase text-sm tracking-wider">← {t.nav_prev}</button>
-      <button onClick={()=>setModule(Math.min(TOTAL-1,module+1))} disabled={module===TOTAL-1} className="px-8 py-3 bg-[#004030] dark:bg-[#D8C3A5] text-white dark:text-[#004030] font-serif font-bold hover:bg-[#002b20] disabled:opacity-0 transition-colors flex items-center uppercase text-sm tracking-wider shadow-md">{t.nav_next} <IconArrowRight size={16} className="ml-2"/></button>
-    </div>
-  );
-
-  const fade = "animate-fade-in";
-  const base = "space-y-6 text-base leading-relaxed text-slate-700 dark:text-slate-300 " + fade;
-  const H2 = ({children}) => <h2 className="text-2xl sm:text-3xl md:text-4xl font-serif font-black text-[#004030] dark:text-[#D8C3A5] border-b-2 border-[#D8C3A5] pb-4">{children}</h2>;
-
-  const renderModule = (mNum) => {
-    const mk = `m${mNum}`;
-    return (
-      <div className={base}>
-        <H2>{t[`${mk}_title`]}</H2>
-        <p>{t[`${mk}_p1`]}</p>
-        <p className="p-4 bg-slate-100 dark:bg-slate-800 rounded-lg italic font-serif text-slate-600 dark:text-slate-300">{t[`${mk}_p2`]}</p>
-        <p>{t[`${mk}_p3`]}</p>
-        {t[`${mk}_timeline`] && (
-          <div className="relative border-l-2 border-[#D8C3A5] ml-4 space-y-6">
-            {t[`${mk}_timeline`].map((step,i)=>(
-              <div key={i} className="pl-8 relative">
-                <div className="absolute -left-[17px] top-1 w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm bg-[#D8C3A5] text-[#004030]">{i+1}</div>
-                <div className="p-4 rounded-xl bg-white dark:bg-slate-800 shadow-sm border border-slate-100 dark:border-slate-700">
-                  <h4 className="font-bold font-serif text-base text-[#004030] dark:text-[#D8C3A5] mb-1">{step.title}</h4>
-                  <p className="text-sm">{step.desc}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-        <div className={`grid ${(t[`${mk}_cards`]||[]).length > 1 ? 'md:grid-cols-2' : ''} gap-6`}>
-          {(t[`${mk}_cards`]||[]).map((c,i)=>(
-            <div key={i} className="bg-white dark:bg-slate-800 p-6 rounded-xl border-l-4 border-[#004030] shadow-sm hover:shadow-md transition-shadow">
-              <h3 className="text-lg font-bold font-serif text-[#004030] dark:text-[#D8C3A5] mb-2">{c.title}</h3>
-              <p className="text-sm whitespace-pre-line">{c.desc}</p>
-            </div>
-          ))}
-        </div>
-        <div className="mt-8"><h3 className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-4">{t.key_terms}</h3>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">{(t[`${mk}_terms`]||[]).map((term,i)=><FlipCard key={i} front={term.front} back={term.back} t={t}/>)}</div></div>
-        <ModuleQuiz key={`quiz-${mNum}`} questions={t[`${mk}_q`]} t={t} moduleId={mNum} onQuizSubmit={handleQuizSubmit}/>
-        {renderNavBottom()}
-      </div>
-    );
-  };
-
-  const renderResources = () => {
-    const grantLinks = [
-      {label: lang==='zh'?'Porter: What Is Strategy? (HBR 經典)':'Porter: What Is Strategy? (HBR Classic)', url:'https://hbr.org/1996/11/what-is-strategy', desc: lang==='zh'?'Michael Porter 1996 年經典論文，區分策略與營運效能，提出活動系統概念。':'Porter\'s 1996 classic distinguishing strategy from operational effectiveness, introducing activity systems.'},
-      {label: lang==='zh'?'TSMC 策略與營運卓越分析 (IESE)':'TSMC: Strategy & Operational Excellence (IESE)', url:'https://www.iese.edu/insight/articles/tsmc-geopolitics-operations-strategy/', desc: lang==='zh'?'IESE 商學院深度分析台積電的策略領導力、製造卓越與地緣政治挑戰。':'IESE analysis of TSMC\'s strategic leadership, manufacturing excellence, and geopolitical challenges.'},
-      {label: lang==='zh'?'Honda 效應再探 (California Management Review)':'The Honda Effect Revisited (CMR)', url:'https://www.howardyu.org/the-revolutionary-approach-honda-took-to-rise-above-competition/', desc: lang==='zh'?'Honda 進入美國機車市場的完整敘事，兼呈 BCG 與 Pascale 兩方觀點。':'Complete narrative of Honda\'s US motorcycle entry, presenting both BCG and Pascale perspectives.'},
-      {label: lang==='zh'?'Mintzberg: 策略的設計與湧現':'Mintzberg: Intended & Realized Strategies', url:'https://open.oregonstate.education/strategicmanagement/chapter/1-intended-and-realized-strategies/', desc: lang==='zh'?'以教科書形式清晰解說 Mintzberg 的意圖/湧現/實現策略框架。':'Clear textbook explanation of Mintzberg\'s intended/emergent/realized strategy framework.'},
-    ];
-    const otherLinks = [
-      {icon:'📺', cat: lang==='zh'?'影片資源':'Videos', items:[
-        {label: lang==='zh'?'Michael Porter: What Is Strategy? (HBS 影片)':'Michael Porter: What Is Strategy? (HBS Video)', url:'https://www.youtube.com/watch?v=o5Oc7_GVfLE', desc: lang==='zh'?'Porter 親自講解策略概念的短片。':'Porter explains the concept of strategy in this short video.'},
-        {label: lang==='zh'?'台積電紀錄片：矽盾 (60 Minutes)':'TSMC Documentary: The Silicon Shield (60 Minutes)', url:'https://www.youtube.com/watch?v=aq_SVzePMWg', desc: lang==='zh'?'CBS 60 Minutes 深度報導台積電在全球晶片供應鏈中的關鍵地位。':'CBS 60 Minutes reports on TSMC\'s critical role in the global chip supply chain.'},
-      ]},
-      {icon:'📖', cat: lang==='zh'?'學術資源':'Academic', items:[
-        {label: lang==='zh'?'Grant: Contemporary Strategy Analysis (教科書官網)':'Grant: Contemporary Strategy Analysis (Textbook Site)', url:'https://www.wiley.com/en-us/Contemporary+Strategy+Analysis-p-9781119815235', desc: lang==='zh'?'Robert M. Grant 教科書官方頁面，含補充資源。':'Official textbook page with supplementary resources.'},
-        {label: lang==='zh'?'Rumelt: Good Strategy Bad Strategy':'Rumelt: Good Strategy Bad Strategy', url:'https://www.goodreads.com/book/show/11721966-good-strategy-bad-strategy', desc: lang==='zh'?'Richard Rumelt 經典著作，以清晰案例區分好策略與壞策略。':'Rumelt\'s classic work distinguishing good strategy from bad through clear cases.'},
-      ]}
-    ];
-    return (
-      <div className={"space-y-10 " + fade}>
-        <H2>{t.m6_title}</H2>
-        <p className="text-slate-500 dark:text-slate-400">{t.m6_desc}</p>
-        <div>
-          <h3 className="text-xl font-bold font-serif text-[#004030] dark:text-[#D8C3A5] mb-5">{lang==='zh'?'核心參考資源':'Core References'}</h3>
-          <div className="grid md:grid-cols-2 gap-3">{grantLinks.map((l,i)=><LinkCard key={i} {...l}/>)}</div>
-        </div>
-        {otherLinks.map((sec,si)=>(
-          <div key={si}>
-            <h4 className="flex items-center gap-2 text-base font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wide mb-3"><span>{sec.icon}</span>{sec.cat}</h4>
-            <div className="grid md:grid-cols-2 gap-3">{sec.items.map((l,i)=><LinkCard key={i} {...l}/>)}</div>
-          </div>
-        ))}
-        <div className="bg-[#004030]/5 dark:bg-[#D8C3A5]/5 rounded-xl p-5 border border-[#004030]/20 dark:border-[#D8C3A5]/20">
-          <p className="text-sm text-slate-600 dark:text-slate-400">⚠️ {lang==='zh'?'以上連結為外部資源，僅供學術參考。連結有效性可能隨時間變動。':'Links are external resources for academic reference only. Availability may change over time.'}</p>
-        </div>
-        {renderNavBottom()}
-      </div>
-    );
-  };
-
-  const renderLab = () => (
-    <div className={"space-y-8 " + fade}>
-      <H2>{t.mlab_title}</H2>
-      <p className="mt-4 text-slate-600 dark:text-slate-400">{t.mlab_desc}</p>
-      <PerformancePieLab lang={lang}/>
-      <div className="grid md:grid-cols-2 gap-6">
-        <ROICComparisonLab lang={lang}/>
-        <StrategyLevelsLab lang={lang}/>
-      </div>
-      <StrategyEvolutionLab lang={lang}/>
-      {renderNavBottom()}
-    </div>
-  );
-
+  // --- Renderers ---
   const renderContent = () => {
     // M0
     if (module === 0) return (
-      <div className={"space-y-8 text-lg leading-relaxed text-slate-700 dark:text-slate-300 " + fade}>
-        <div className="bg-[#004030] dark:bg-slate-800 rounded-2xl p-6 sm:p-8 text-white">
-          <p className="text-xs font-bold uppercase tracking-widest text-[#D8C3A5] mb-3">{lang==='zh'?'課程簡介':'Course Introduction'}</p>
-          <h2 className="text-2xl sm:text-3xl md:text-4xl font-serif font-black text-white mb-4">{t.m0_title}</h2>
-          <p className="text-[#D8C3A5]/90 text-base leading-relaxed">{t.m0_intro}</p>
+      <div className="space-y-6 animate-fade-in text-slate-800 dark:text-slate-200">
+        <h2 className="text-2xl sm:text-3xl font-serif font-bold text-bcg-green dark:text-bcg-gold border-b-2 border-bcg-gold pb-2">{t.m0_title}</h2>
+        
+        <div className="bg-bcg-green/5 dark:bg-bcg-gold/5 p-4 border-l-4 border-bcg-green dark:border-bcg-gold rounded-r-lg mt-6">
+           <h3 className="font-bold text-sm uppercase tracking-wider text-bcg-green dark:text-bcg-gold mb-2">{t.hl_title}</h3>
+           <p className="text-sm font-semibold">{t.m0_hl}</p>
         </div>
-        <div className="bg-white dark:bg-slate-800 rounded-xl p-6 border-l-4 border-[#D8C3A5] shadow-sm">
-          <h3 className="text-xl font-bold font-serif text-[#004030] dark:text-[#D8C3A5] mb-3">{t.m0_why}</h3>
-          <p className="text-base">{t.m0_why_desc}</p>
+
+        <div className="mt-6">
+           <h3 className="font-bold text-xl text-bcg-green dark:text-bcg-gold mb-4">{t.dd_title}</h3>
+           {t.m0_p.map((para, i) => <p key={i} className="mb-4 leading-relaxed">{sanitizeText(para)}</p>)}
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {t.m0_stats.map((s,i)=>(
-            <div key={i} className="bg-white dark:bg-slate-800 rounded-xl p-5 text-center shadow-sm border border-slate-200 dark:border-slate-700">
-              <div className="text-2xl md:text-3xl font-black font-serif text-[#004030] dark:text-[#D8C3A5] mb-1">{s.val}</div>
-              <div className="text-xs text-slate-500 dark:text-slate-400">{s.label}</div>
-            </div>
-          ))}
+
+        <div className="mt-6 bg-slate-100 dark:bg-slate-800 p-5 rounded-lg border border-slate-200 dark:border-slate-700">
+           <h3 className="font-bold text-lg text-bcg-green dark:text-bcg-gold mb-2">{t.wrap_title}</h3>
+           <p className="text-sm italic opacity-90 leading-relaxed">{t.m0_wrap}</p>
         </div>
-        <div>
-          <h3 className="text-lg font-bold uppercase tracking-wider text-slate-500 mb-4">{lang==='zh'?'課程模組':'Course Modules'}</h3>
-          <div className="space-y-3">
-            {t.m0_modules.map((m,i)=>(
-              <button key={i} onClick={()=>setModule(i+1)} className="w-full flex items-center gap-5 bg-white dark:bg-slate-800 rounded-xl px-6 py-4 border border-slate-200 dark:border-slate-700 hover:border-[#004030] dark:hover:border-[#D8C3A5] hover:shadow-md transition-all group text-left">
-                <div className="text-3xl font-black font-serif text-[#D8C3A5] w-10 shrink-0">{m.num}</div>
-                <div className="flex-1 min-w-0">
-                  <div className="font-bold font-serif text-[#004030] dark:text-[#D8C3A5] mb-1">{m.title}</div>
-                  <div className="text-sm text-slate-500 dark:text-slate-400">{m.desc}</div>
-                </div>
-                <IconChevronRight size={20} className="text-slate-300 group-hover:text-[#004030] dark:group-hover:text-[#D8C3A5] shrink-0 transition-colors"/>
-              </button>
-            ))}
-          </div>
+
+        {/* Comprehensive Strategy Flowchart */}
+        <ComprehensiveSVG lang={lang} />
+
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-10">
+           {[1,2,3,4,5,6,7,8].map(m=>(
+             <button key={m} onClick={()=>setModule(m)} className="p-4 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg hover:border-bcg-green dark:hover:border-bcg-gold shadow-sm transition-all text-left group flex flex-col justify-between h-full">
+                <div className="text-2xl font-black font-serif text-bcg-gold opacity-50 group-hover:opacity-100 transition-opacity mb-2">{m}</div>
+                <div className="font-bold text-sm text-bcg-green dark:text-slate-200 leading-tight">{t[`m${m}_title`]}</div>
+             </button>
+           ))}
         </div>
-        <div className="flex justify-end">
-          <button onClick={()=>setModule(1)} className="px-8 py-3 bg-[#004030] dark:bg-[#D8C3A5] text-white dark:text-[#004030] font-serif font-bold hover:bg-[#002b20] dark:hover:bg-white rounded-lg shadow-md transition-colors">{t.m0_start}</button>
-        </div>
-        {renderNavBottom()}
       </div>
     );
-    // M1-M5
-    if (module >= 1 && module <= N) return renderModule(module);
-    // M6 Resources
-    if (module === N+1) return renderResources();
-    // M7 Lab
-    if (module === N+2) return renderLab();
-    // M8 Analytics
-    if (module === N+3) {
-      const totalTime = analytics.time.reduce((a,b)=>a+b,0);
-      const totalClicks = analytics.clicks.reduce((a,b)=>a+b,0);
-      const totalCorrect = analytics.quizCorrect.reduce((a,b)=>a+b,0);
-      const totalAnswered = analytics.quizTotal.reduce((a,b)=>a+b,0);
-      const overallAcc = totalAnswered > 0 ? Math.round(totalCorrect/totalAnswered*100)+'%' : t.analytics_no_data;
-      const canExport = studentInfo.group && studentInfo.dept && studentInfo.id && studentInfo.name;
-      const mNavKeys = ['m1_nav','m2_nav','m3_nav','m4_nav','m5_nav'];
-      const mQKeys = ['m1_q','m2_q','m3_q','m4_q','m5_q'];
-      const fmtTime = (s) => { const m=Math.floor(s/60); const ss=s%60; return m>0?`${m}m ${ss<10?'0':''}${ss}s`:`${ss}s`; };
-      const modulesCompleted = Array.from({length:N},(_,i)=>analytics.quizTotal[i]>0).filter(Boolean).length;
-      const getStatus = (i) => {
-        if (analytics.quizTotal[i] > 0) return {label: t.analytics_completed, color: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'};
-        if (analytics.time[i] > 0 || analytics.clicks[i] > 0) return {label: t.analytics_in_progress, color: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400'};
-        return {label: t.analytics_not_started, color: 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400'};
-      };
-      const maxTime = Math.max(...analytics.time, 1);
-      // Weakness analysis
-      const weakModules = Array.from({length:N},(_,i)=>i).filter(i => {
-        if (analytics.quizTotal[i] === 0) return false;
-        return Math.round(analytics.quizCorrect[i]/analytics.quizTotal[i]*100) < 75;
-      });
-      const testedModules = Array.from({length:N},(_,i)=>i).filter(i => analytics.quizTotal[i] > 0);
-      const allPass = testedModules.length > 0 && weakModules.length === 0;
+    
+    // M1 - M5 Content Modules
+    if (module >= 1 && module <= 5) {
+      const mk = `m${module}`;
+      const hasCards = t[`${mk}_terms`] && t[`${mk}_terms`].length > 0;
+      const hasQuiz = t[`${mk}_q`] && t[`${mk}_q`].length > 0;
+
       return (
-        <div className={base}>
-          <H2>{t.analytics_title}</H2>
-          <p className="text-slate-500 dark:text-slate-400">{t.analytics_desc}</p>
-          {/* Save indicator */}
-          <div className="flex items-center justify-between">
-            <p className="text-xs text-green-600 dark:text-green-400 font-medium">{t.analytics_saved}</p>
+        <div className="space-y-8 animate-fade-in text-slate-800 dark:text-slate-300">
+          <h2 className="text-2xl sm:text-3xl font-serif font-bold text-bcg-green dark:text-bcg-gold border-b-2 border-bcg-gold pb-2">{t[`${mk}_title`]}</h2>
+          
+          <div className="bg-bcg-green/5 dark:bg-bcg-gold/5 p-4 border-l-4 border-bcg-green dark:border-bcg-gold rounded-r-lg">
+             <h3 className="font-bold text-sm uppercase tracking-wider text-bcg-green dark:text-bcg-gold mb-2">{t.hl_title}</h3>
+             <p className="text-sm font-semibold">{t[`${mk}_hl`]}</p>
           </div>
-          {/* Summary Cards */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {[
-              {label:t.analytics_total_time, val:fmtTime(totalTime)},
-              {label:t.analytics_total_clicks, val:totalClicks+t.analytics_times},
-              {label:t.analytics_overall_acc, val:overallAcc},
-              {label:t.analytics_modules_completed, val:`${modulesCompleted} / ${N}`}
-            ].map((s,i)=>(
-              <div key={i} className="bg-white dark:bg-slate-800 rounded-xl p-4 border border-slate-200 dark:border-slate-700 text-center shadow-sm">
-                <p className="text-2xl font-black font-serif text-[#004030] dark:text-[#D8C3A5]">{s.val}</p>
-                <p className="text-xs text-slate-500 mt-1">{s.label}</p>
-              </div>
-            ))}
+
+          <div>
+             <h3 className="font-bold text-xl text-bcg-green dark:text-bcg-gold mb-4">{t.dd_title}</h3>
+             {t[`${mk}_p`].map((para, i) => <p key={i} className="mb-4 leading-relaxed">{sanitizeText(para)}</p>)}
           </div>
-          {/* Progress Bar */}
-          <div className="bg-white dark:bg-slate-800 rounded-xl p-5 border border-slate-200 dark:border-slate-700 shadow-sm">
-            <div className="flex justify-between items-center mb-2">
-              <span className="text-sm font-semibold text-slate-600 dark:text-slate-400">{lang==='zh'?'整體學習進度':'Overall Progress'}</span>
-              <span className="text-sm font-bold text-[#004030] dark:text-[#D8C3A5]">{Math.round(modulesCompleted/N*100)}%</span>
+
+          {hasCards && (
+            <div>
+              <h3 className="font-bold text-xl text-bcg-green dark:text-bcg-gold mb-2">{t.key_terms}</h3>
+              <SequentialFlipCards terms={t[`${mk}_terms`]} t={t} onUpdateProgress={(read, tot) => handleCardUpdate(module, read, tot)} />
             </div>
-            <div className="w-full bg-slate-200 dark:bg-slate-700 rounded-full h-3">
-              <div className="bg-[#004030] dark:bg-[#D8C3A5] h-3 rounded-full transition-all duration-500" style={{width:`${modulesCompleted/N*100}%`}}/>
-            </div>
-            <div className="flex mt-2 gap-1">{Array.from({length:N},(_,i)=>{
-              return <div key={i} className={`flex-1 h-2 rounded-full ${analytics.quizTotal[i]>0?'bg-[#004030] dark:bg-[#D8C3A5]':analytics.time[i]>0?'bg-[#D8C3A5] dark:bg-[#004030]':'bg-slate-200 dark:bg-slate-700'}`} title={t[mNavKeys[i]]}/>;
-            })}</div>
+          )}
+
+          <div className="bg-slate-100 dark:bg-slate-800 p-5 rounded-lg border border-slate-200 dark:border-slate-700">
+             <h3 className="font-bold text-lg text-bcg-green dark:text-bcg-gold mb-2">{t.wrap_title}</h3>
+             <p className="text-sm italic opacity-90 leading-relaxed">{t[`${mk}_wrap`]}</p>
           </div>
-          {/* Weakness Analysis Panel */}
-          {allPass ? (
-            <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-xl p-5 shadow-sm">
-              <p className="text-base font-bold text-green-700 dark:text-green-400">{t.analytics_all_pass}</p>
-            </div>
-          ) : weakModules.length > 0 ? (
-            <div className="bg-yellow-50 dark:bg-yellow-900/10 border border-yellow-300 dark:border-yellow-700 rounded-xl p-5 shadow-sm space-y-4">
-              <h3 className="font-serif font-bold text-lg text-yellow-800 dark:text-yellow-300">{t.analytics_weakness_title}</h3>
-              <p className="text-sm text-yellow-700 dark:text-yellow-400">{t.analytics_weakness_desc}</p>
-              {weakModules.map(i => {
-                const pct = Math.round(analytics.quizCorrect[i]/analytics.quizTotal[i]*100);
-                const wqs = wrongQs[i] || [];
-                const qs = t[mQKeys[i]];
-                return (
-                  <div key={i} className="bg-white dark:bg-slate-800 rounded-lg p-4 border border-yellow-200 dark:border-yellow-700/50">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="font-bold text-sm text-[#004030] dark:text-[#D8C3A5]">{t[mNavKeys[i]]}</span>
-                      <button onClick={()=>setModule(i+1)} className="text-xs font-bold text-[#004030] dark:text-[#D8C3A5] hover:underline">{t.analytics_weakness_goto}</button>
-                    </div>
-                    <div className="w-full bg-slate-200 dark:bg-slate-700 rounded-full h-3 mb-2">
-                      <div className={`h-3 rounded-full ${pct>=50?'bg-yellow-500':'bg-red-400'}`} style={{width:`${pct}%`}}/>
-                    </div>
-                    <p className="text-xs text-slate-500 mb-2">{t.analytics_acc}: {pct}% ({analytics.quizCorrect[i]}/{analytics.quizTotal[i]})</p>
-                    {wqs.length > 0 && (
-                      <div>
-                        <p className="text-xs font-semibold text-yellow-700 dark:text-yellow-400 mb-1">{t.analytics_weakness_wrong}:</p>
-                        <ul className="space-y-1">
-                          {wqs.map((qIdx, j) => (
-                            <li key={j} className="text-xs text-slate-600 dark:text-slate-400 pl-3 border-l-2 border-yellow-400">{qs[qIdx]?.q || ''}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          ) : null}
-          {/* Quiz Performance Chart */}
-          <div className="bg-white dark:bg-slate-800 rounded-xl p-5 border border-slate-200 dark:border-slate-700 shadow-sm">
-            <h3 className="font-serif font-bold text-base text-[#004030] dark:text-[#D8C3A5] mb-4">{t.analytics_quiz_chart_title}</h3>
-            <div className="space-y-3">{Array.from({length:N},(_,i)=>{
-              const pct = analytics.quizTotal[i]>0 ? Math.round(analytics.quizCorrect[i]/analytics.quizTotal[i]*100) : 0;
-              const tested = analytics.quizTotal[i]>0;
-              return (
-                <div key={i} className="flex items-center gap-3">
-                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400 w-8 shrink-0 text-right">M{i+1}</span>
-                  <div className="flex-1 bg-slate-100 dark:bg-slate-700 rounded-full h-5 relative overflow-hidden">
-                    {tested && <div className={`h-5 rounded-full transition-all duration-500 ${pct>=75?'bg-green-500':pct>=50?'bg-yellow-500':'bg-red-400'}`} style={{width:`${pct}%`}}/>}
-                    <span className="absolute inset-0 flex items-center justify-center text-[10px] font-bold text-slate-600 dark:text-slate-300">{tested?`${pct}%`:'-'}</span>
-                  </div>
-                  <span className="text-xs text-slate-400 w-12 shrink-0">{tested?`${analytics.quizCorrect[i]}/${analytics.quizTotal[i]}`:'-'}</span>
-                </div>
-              );
-            })}</div>
+
+          {hasQuiz && <SequentialQuiz questions={t[`${mk}_q`]} t={t} moduleId={module} onQuizSubmit={handleQuizUpdate} />}
+        </div>
+      );
+    }
+
+    // M6 (Lab), M7 (Resources)
+    if (module === 6) return (
+      <div className="animate-fade-in text-slate-800 dark:text-slate-300">
+        <h2 className="text-2xl sm:text-3xl font-serif font-bold text-bcg-green dark:text-bcg-gold border-b-2 border-bcg-gold pb-2 mb-4">{t.m6_title}</h2>
+        <p className="mb-8">{t.m6_desc}</p>
+        <PerformancePieLab lang={lang} t={t}/>
+        <div className="grid md:grid-cols-2 gap-6 mb-6">
+          <ROICComparisonLab lang={lang} t={t}/>
+          <StrategyLevelsLab lang={lang} t={t}/>
+        </div>
+        <NPVCalculatorLab lang={lang} t={t}/>
+      </div>
+    );
+
+    if (module === 7) return (
+      <div className="animate-fade-in text-slate-800 dark:text-slate-300">
+        <h2 className="text-2xl sm:text-3xl font-serif font-bold text-bcg-green dark:text-bcg-gold border-b-2 border-bcg-gold pb-2 mb-4">{t.m7_title}</h2>
+        <p className="mb-6">{t.m7_desc}</p>
+        <div className="grid md:grid-cols-2 gap-4">
+          <div className="bg-white dark:bg-slate-800 p-5 border border-slate-200 dark:border-slate-700 rounded-lg hover:border-bcg-green dark:hover:border-bcg-gold transition-colors">
+            <h4 className="font-bold text-bcg-green dark:text-bcg-gold mb-2">Michael Porter: What Is Strategy?</h4>
+            <a href="https://hbr.org/1996/11/what-is-strategy" target="_blank" className="text-sm text-blue-600 dark:text-blue-400 hover:underline">Read on Harvard Business Review →</a>
           </div>
-          {/* Time Distribution Chart */}
-          <div className="bg-white dark:bg-slate-800 rounded-xl p-5 border border-slate-200 dark:border-slate-700 shadow-sm">
-            <h3 className="font-serif font-bold text-base text-[#004030] dark:text-[#D8C3A5] mb-4">{t.analytics_time_chart_title}</h3>
-            <div className="space-y-3">{Array.from({length:N},(_,i)=>(
-              <div key={i} className="flex items-center gap-3">
-                <span className="text-xs font-medium text-slate-500 dark:text-slate-400 w-8 shrink-0 text-right">M{i+1}</span>
-                <div className="flex-1 bg-slate-100 dark:bg-slate-700 rounded-full h-5 relative overflow-hidden">
-                  <div className="h-5 rounded-full bg-[#004030] dark:bg-[#D8C3A5] transition-all duration-500" style={{width:`${Math.round(analytics.time[i]/maxTime*100)}%`}}/>
-                  <span className="absolute inset-0 flex items-center justify-center text-[10px] font-bold text-slate-600 dark:text-slate-300">{fmtTime(analytics.time[i])}</span>
-                </div>
-                <span className="text-xs text-slate-400 w-16 shrink-0">{analytics.clicks[i]}{t.analytics_times}</span>
-              </div>
-            ))}</div>
+          <div className="bg-white dark:bg-slate-800 p-5 border border-slate-200 dark:border-slate-700 rounded-lg hover:border-bcg-green dark:hover:border-bcg-gold transition-colors">
+            <h4 className="font-bold text-bcg-green dark:text-bcg-gold mb-2">TSMC: Strategy & Operational Excellence</h4>
+            <a href="https://www.iese.edu/insight/articles/tsmc-geopolitics-operations-strategy/" target="_blank" className="text-sm text-blue-600 dark:text-blue-400 hover:underline">Read on IESE Insight →</a>
           </div>
-          {/* Detailed Table */}
-          <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden shadow-sm">
-            <table className="w-full text-sm"><thead><tr className="bg-[#004030] text-[#D8C3A5]">
-              <th className="text-left p-3">{t.analytics_module}</th>
-              <th className="text-center p-3">{t.analytics_status}</th>
-              <th className="text-center p-3">{t.analytics_time}</th>
-              <th className="text-center p-3">{t.analytics_clicks}</th>
-              <th className="text-center p-3">{t.analytics_acc}</th>
-              <th className="text-center p-3 hidden md:table-cell">{t.analytics_correct_ans_total}</th>
-            </tr></thead><tbody>{Array.from({length:N},(_,i)=>{
-              const acc = analytics.quizTotal[i]>0 ? Math.round(analytics.quizCorrect[i]/analytics.quizTotal[i]*100)+'%' : t.analytics_no_data;
-              const ans = analytics.quizTotal[i]>0 ? `${analytics.quizCorrect[i]}/${analytics.quizTotal[i]}/8` : t.analytics_no_data;
-              const status = getStatus(i);
-              return <tr key={i} className="border-t border-slate-100 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/50">
-                <td className="p-3 font-medium text-[#004030] dark:text-[#D8C3A5]">{t[mNavKeys[i]]}</td>
-                <td className="p-3 text-center"><span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${status.color}`}>{status.label}</span></td>
-                <td className="p-3 text-center">{fmtTime(analytics.time[i])}</td>
-                <td className="p-3 text-center">{analytics.clicks[i]}{t.analytics_times}</td>
-                <td className="p-3 text-center">{acc}</td>
-                <td className="p-3 text-center hidden md:table-cell">{ans}</td>
-              </tr>;
-            })}</tbody></table>
+        </div>
+      </div>
+    );
+    
+    // M8 Analytics Dashboard
+    if (module === 8) {
+      const totalTimeSec = analytics.time.reduce((a,b)=>a+b,0);
+      const totalClicks = analytics.clicks.reduce((a,b)=>a+b,0);
+      const sumQuizCorrect = analytics.quizCorrect.reduce((a,b)=>a+b,0);
+      const sumQuizTotal = analytics.quizTotal.reduce((a,b)=>a+b,0);
+      const sumCardsRead = analytics.cardsRead.reduce((a,b)=>a+b,0);
+      const sumCardsTotal = analytics.cardsTotal.reduce((a,b)=>a+b,0);
+      
+      const overallAcc = sumQuizTotal > 0 ? Math.round((sumQuizCorrect/sumQuizTotal)*100)+'%' : '-';
+      const overallCards = sumCardsTotal > 0 ? Math.round((sumCardsRead/sumCardsTotal)*100)+'%' : '-';
+      const fmtTime = (s) => `${Math.floor(s/60)}m ${s%60}s`;
+
+      return (
+        <div className="animate-fade-in text-slate-800 dark:text-slate-300">
+          <h2 className="text-2xl sm:text-3xl font-serif font-bold text-bcg-green dark:text-bcg-gold border-b-2 border-bcg-gold pb-2 mb-4">{t.analytics_title}</h2>
+          <p className="mb-6">{t.analytics_desc}</p>
+          
+          {/* Summary Dashboard */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+             {[
+               {label: t.analytics_total_time, val: fmtTime(totalTimeSec)},
+               {label: t.analytics_total_clicks, val: totalClicks},
+               {label: t.analytics_overall_cards, val: overallCards},
+               {label: t.analytics_overall_acc, val: overallAcc}
+             ].map((s,i) => (
+               <div key={i} className="bg-bcg-green/5 dark:bg-bcg-gold/5 p-4 rounded-xl border border-bcg-green/20 dark:border-bcg-gold/20 text-center">
+                 <div className="text-2xl font-black font-serif text-bcg-green dark:text-bcg-gold mb-1">{s.val}</div>
+                 <div className="text-xs font-bold text-slate-600 dark:text-slate-400">{s.label}</div>
+               </div>
+             ))}
           </div>
-          {/* Student Form + Export + Clear */}
-          <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
-            <h3 className="font-serif font-bold text-lg text-[#004030] dark:text-[#D8C3A5] mb-4">{t.analytics_form_title}</h3>
-            <div className="grid grid-cols-2 gap-4">
-              <div><label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">{t.analytics_group}</label>
-                <select value={studentInfo.group} onChange={e=>setStudentInfo({...studentInfo, group:e.target.value})} className="w-full border border-slate-200 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200">
-                  <option value="">--</option>{t.group_options.map(g=><option key={g} value={g}>{g}</option>)}
-                </select></div>
-              <div><label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">{t.analytics_dept}</label>
-                <input value={studentInfo.dept} onChange={e=>setStudentInfo({...studentInfo, dept:e.target.value})} placeholder={t.analytics_dept_ph} className="w-full border border-slate-200 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200"/></div>
-              <div><label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">{t.analytics_id}</label>
-                <input value={studentInfo.id} onChange={e=>setStudentInfo({...studentInfo, id:e.target.value})} placeholder={t.analytics_id_ph} className="w-full border border-slate-200 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200"/></div>
-              <div><label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">{t.analytics_name}</label>
-                <input value={studentInfo.name} onChange={e=>setStudentInfo({...studentInfo, name:e.target.value})} placeholder={t.analytics_name_ph} className="w-full border border-slate-200 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200"/></div>
+
+          {/* Module Breakdown Table */}
+          <h3 className="font-bold text-lg text-bcg-green dark:text-bcg-gold mb-4">{t.analytics_details}</h3>
+          <div className="overflow-x-auto bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm mb-8">
+             <table className="w-full text-sm text-left">
+               <thead className="bg-bcg-green text-bcg-gold">
+                 <tr>
+                   <th className="p-3 whitespace-nowrap">{t.analytics_module}</th>
+                   <th className="p-3 text-center whitespace-nowrap">{t.analytics_time}</th>
+                   <th className="p-3 text-center whitespace-nowrap">{t.analytics_clicks}</th>
+                   <th className="p-3 text-center whitespace-nowrap">{t.analytics_cards}</th>
+                   <th className="p-3 text-center whitespace-nowrap">{t.analytics_quiz}</th>
+                 </tr>
+               </thead>
+               <tbody>
+                 {[1,2,3,4,5].map(m => (
+                   <tr key={m} className="border-t border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors">
+                     <td className="p-3 font-semibold whitespace-nowrap">{t[`m${m}_nav`]}</td>
+                     <td className="p-3 text-center whitespace-nowrap">{fmtTime(analytics.time[m])}</td>
+                     <td className="p-3 text-center">{analytics.clicks[m]}</td>
+                     <td className="p-3 text-center font-mono text-xs bg-blue-50 dark:bg-blue-900/20">{analytics.cardsTotal[m] > 0 ? `${analytics.cardsRead[m]} / ${analytics.cardsTotal[m]}` : '-'}</td>
+                     <td className="p-3 text-center font-mono text-xs bg-green-50 dark:bg-green-900/20">{analytics.quizTotal[m] > 0 ? `${analytics.quizCorrect[m]} / ${analytics.quizTotal[m]}` : '-'}</td>
+                   </tr>
+                 ))}
+               </tbody>
+             </table>
+          </div>
+
+          {/* Student Form & Export */}
+          <div className="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700">
+            <h4 className="font-bold text-bcg-green dark:text-bcg-gold mb-4">{t.analytics_form_title}</h4>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6 text-sm">
+              <input placeholder={t.analytics_group} value={studentInfo.group} onChange={e=>setStudentInfo({...studentInfo, group:e.target.value})} className="border border-slate-300 p-2 rounded dark:bg-slate-700 dark:border-slate-600 focus:outline-none focus:border-bcg-green dark:focus:border-bcg-gold transition-colors"/>
+              <input placeholder={t.analytics_dept} value={studentInfo.dept} onChange={e=>setStudentInfo({...studentInfo, dept:e.target.value})} className="border border-slate-300 p-2 rounded dark:bg-slate-700 dark:border-slate-600 focus:outline-none focus:border-bcg-green dark:focus:border-bcg-gold transition-colors"/>
+              <input placeholder={t.analytics_id} value={studentInfo.id} onChange={e=>setStudentInfo({...studentInfo, id:e.target.value})} className="border border-slate-300 p-2 rounded dark:bg-slate-700 dark:border-slate-600 focus:outline-none focus:border-bcg-green dark:focus:border-bcg-gold transition-colors"/>
+              <input placeholder={t.analytics_name} value={studentInfo.name} onChange={e=>setStudentInfo({...studentInfo, name:e.target.value})} className="border border-slate-300 p-2 rounded dark:bg-slate-700 dark:border-slate-600 focus:outline-none focus:border-bcg-green dark:focus:border-bcg-gold transition-colors"/>
             </div>
-            <div className="flex items-center gap-3 mt-4 flex-wrap">
-              <button onClick={handleExportCSV} disabled={!canExport} className="px-6 py-2.5 bg-[#004030] dark:bg-[#D8C3A5] text-white dark:text-[#004030] font-bold rounded-lg disabled:opacity-40 hover:bg-[#002b20] transition-colors text-sm">{canExport ? t.analytics_export_csv : t.analytics_fill_required}</button>
-              <button onClick={handleClearData} className="px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg transition-colors text-sm">{t.analytics_clear}</button>
+            <div className="flex flex-wrap gap-4">
+              <button onClick={handleExportCSV} className="px-6 py-2.5 bg-bcg-green dark:bg-bcg-gold text-white dark:text-bcg-dark rounded-lg text-sm font-bold shadow-md hover:opacity-90 transition-opacity">
+                {t.analytics_export_csv}
+              </button>
+              <button onClick={() => { if(window.confirm(t.analytics_clear_confirm)) localStorage.removeItem(STORAGE_KEY); window.location.reload(); }} className="px-6 py-2.5 border border-red-500 text-red-600 dark:text-red-400 rounded-lg text-sm font-bold hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors">
+                {t.analytics_clear}
+              </button>
             </div>
           </div>
-          {renderNavBottom()}
         </div>
       );
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#f4f4f4] dark:bg-[#121212] font-sans selection:bg-[#004030] selection:text-white dark:selection:bg-[#D8C3A5] dark:selection:text-[#004030] flex flex-col overflow-x-hidden pt-16">
-      <header className="fixed top-0 left-0 right-0 h-16 bg-[#004030] dark:bg-slate-900 text-white z-50 shadow-lg border-b border-[#D8C3A5]/30">
-        <div className="max-w-7xl mx-auto px-3 sm:px-4 lg:px-6 h-16 flex items-center justify-between">
-          <div className="flex items-center space-x-3">
-            <div className="relative" ref={menuRef}>
-              <button className="p-2 hover:bg-white/10 rounded-lg" onClick={()=>setMenuOpen(!menuOpen)}>{menuOpen ? <IconX size={20}/> : <IconMenu size={20}/>}</button>
-              {menuOpen && (
-                <div className="absolute top-full left-0 mt-1 w-64 max-w-[calc(100vw-2rem)] max-h-[calc(100vh-5rem)] overflow-y-auto bg-white dark:bg-slate-800 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-700 z-[100] overflow-x-hidden">
-                  <div className="bg-[#004030]/5 dark:bg-[#D8C3A5]/5 px-4 py-2 border-b border-slate-200 dark:border-slate-700"><p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{t.nav_modules}</p></div>
-                  {modulesList.map(m=>(
-                    <button key={m.id} onClick={()=>{setModule(m.id);setMenuOpen(false);}} className={`w-full flex items-center gap-3 px-4 py-3 text-sm font-medium transition-colors text-left ${module===m.id ? 'bg-[#004030] text-white dark:bg-[#D8C3A5]/20 dark:text-[#D8C3A5] font-bold' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50'}`}>
-                      <span className={module===m.id ? 'text-[#D8C3A5]' : 'opacity-50'}>{m.icon}</span><span className="truncate">{m.title}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-            <button onClick={()=>window.scrollTo({top:0,behavior:'smooth'})} className="flex items-center gap-2 hover:opacity-80 transition-opacity">
-              <div className="font-serif font-black text-lg tracking-widest text-[#D8C3A5]">SMMC</div>
+    <div className="min-h-screen flex flex-col font-sans selection:bg-bcg-green selection:text-white dark:selection:bg-bcg-gold dark:selection:text-bcg-dark pt-16">
+      
+      {/* Toast Notification */}
+      {toastMsg && (
+        <div className="fixed top-20 right-4 z-[100] bg-bcg-green border border-bcg-gold text-white px-6 py-3 rounded-lg shadow-xl animate-toast flex items-center gap-3">
+          <IconShield size={20} className="text-bcg-gold"/>
+          <span className="font-serif font-bold text-sm">{toastMsg}</span>
+        </div>
+      )}
+
+      {/* Header */}
+      <header className="fixed top-0 left-0 right-0 h-16 bg-bcg-green dark:bg-slate-900 text-white z-50 shadow-md border-b border-bcg-gold/30 no-select">
+        <div className="max-w-7xl mx-auto px-4 h-full flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            <button className="p-2 hover:bg-white/10 rounded-lg relative z-[110]" onClick={()=>setMenuOpen(!menuOpen)}><IconMenu size={20}/></button>
+            <button onClick={()=>setModule(0)} className="p-2 hover:bg-white/10 rounded-lg"><IconHome size={20}/></button>
+            <div className="flex items-center gap-3 cursor-pointer" onClick={()=>window.scrollTo({top:0,behavior:'smooth'})}>
+              <LogoSVG className="w-8 h-8" />
               <div className="hidden sm:block text-left">
-                <h1 className="font-serif font-bold text-sm md:text-base leading-tight">{t.title}</h1>
-                <p className="text-[10px] text-[#D8C3A5]/70">{t.subtitle}</p>
+                <h1 className="font-serif font-bold text-sm md:text-base text-bcg-gold">{t.title}</h1>
               </div>
-            </button>
-          </div>
-          <div className="flex items-center space-x-1">
-            <div className="flex items-center space-x-1 mr-2">
-              {ttsState !== 'playing' ? (
-                <button onClick={()=>handleTTS('play')} title={t.audio_read} className="p-2 rounded-full hover:bg-white/10 transition-colors flex items-center space-x-1 text-xs"><IconPlay size={14}/><span className="hidden md:inline">{t.audio_read}</span></button>
-              ) : (
-                <button onClick={()=>handleTTS('pause')} className="p-2 rounded-full hover:bg-white/10 transition-colors"><IconPause size={14}/></button>
-              )}
-              {ttsState !== 'idle' && <button onClick={()=>handleTTS('stop')} className="p-2 rounded-full hover:bg-white/10 transition-colors"><IconSquare size={14}/></button>}
             </div>
-            <button onClick={()=>setLang(lang==='zh'?'en':'zh')} className="px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-sm font-bold transition-colors">{lang==='zh'?'EN':'中文'}</button>
-            <button onClick={()=>setIsDark(!isDark)} className="p-2 rounded-full hover:bg-white/10 transition-colors">{isDark ? <IconSun size={18}/> : <IconMoon size={18}/>}</button>
+          </div>
+          <div className="flex items-center gap-1 sm:gap-2">
+             {ttsState !== 'playing' ? (
+                <button onClick={()=>handleTTS('play')} className="p-2 rounded-full hover:bg-white/10 text-xs flex items-center gap-1"><IconPlay size={14}/><span className="hidden md:inline">{t.audio_read}</span></button>
+              ) : (
+                <button onClick={()=>handleTTS('pause')} className="p-2 rounded-full hover:bg-white/10"><IconPause size={14}/></button>
+              )}
+              {ttsState !== 'idle' && <button onClick={()=>handleTTS('stop')} className="p-2 rounded-full hover:bg-white/10"><IconSquare size={14}/></button>}
+              
+             <button onClick={()=>setLang(lang==='zh'?'en':'zh')} className="px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold sm:mx-2 transition-colors">{lang==='zh'?'EN':'TW'}</button>
+             <button onClick={()=>setIsDark(!isDark)} className="p-2 rounded-full hover:bg-white/10 transition-colors">{isDark ? <IconSun size={18}/> : <IconMoon size={18}/>}</button>
           </div>
         </div>
+        
+        {/* Dropdown Menu */}
+        {menuOpen && (
+          <div className="absolute top-16 left-4 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg shadow-2xl w-64 overflow-hidden py-2 z-[100]">
+            {[0,1,2,3,4,5,6,7,8].map(m => (
+              <button key={m} onClick={()=>{setModule(m); setMenuOpen(false);}} className={`w-full text-left px-4 py-3 hover:bg-slate-100 dark:hover:bg-slate-700 text-sm transition-colors ${module===m?'font-bold bg-bcg-green/10 text-bcg-green dark:bg-bcg-gold/10 dark:text-bcg-gold':''}`}>
+                <span className="inline-block w-6 font-serif opacity-70">{m}.</span> {t[`m${m}_title`].split('：')[0]}
+              </button>
+            ))}
+          </div>
+        )}
       </header>
 
-      <div className="max-w-7xl mx-auto w-full px-3 sm:px-4 lg:px-6 flex-1 flex flex-col md:flex-row gap-0 py-6">
-        <aside className="hidden md:block w-64 shrink-0 mr-6">
-          <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden md:sticky md:top-24">
-            <div className="bg-[#004030]/5 dark:bg-[#D8C3A5]/5 px-4 py-3 border-b border-slate-200 dark:border-slate-700"><p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{t.nav_modules}</p></div>
-            <nav className="space-y-0.5 p-2">
-              {modulesList.map(m=>(
-                <button key={m.id} onClick={()=>{setModule(m.id);setMenuOpen(false);}} className={`w-full flex items-center px-3 py-2.5 rounded-lg text-sm font-medium transition-colors text-left ${module===m.id ? 'bg-[#004030] dark:bg-[#D8C3A5]/20 text-white dark:text-[#D8C3A5] border border-[#D8C3A5]/30' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700/50'}`}>
-                  <span className={`mr-2.5 ${module===m.id ? 'text-[#D8C3A5]' : 'opacity-50'}`}>{m.icon}</span><span className="truncate">{m.title}</span>
-                  {module===m.id && <IconChevronRight size={14} className="ml-auto opacity-50 shrink-0"/>}
-                </button>
-              ))}
-            </nav>
-          </div>
-        </aside>
-        <main ref={contentRef} className="flex-1 min-w-0" onClick={handleClick}>
-          <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm p-4 sm:p-6 md:p-8">{renderContent()}</div>
-        </main>
-      </div>
-
-      <footer className="bg-[#004030] dark:bg-slate-950 text-slate-300 dark:text-slate-400 border-t border-[#D8C3A5]">
-        <div className="max-w-7xl mx-auto px-4 h-8 flex justify-between items-center text-[10px] sm:text-xs">
-          <div className="flex items-center space-x-2 md:space-x-4">
-            <div className="font-serif font-black text-[#D8C3A5] hidden sm:block tracking-widest text-sm">SMMC</div>
-            <span className="truncate">{t.date} · {t.copyright}</span>
-          </div>
-          <div className="flex items-center space-x-3 md:space-x-4">
-            <span className="text-[#D8C3A5]/70 font-serif hidden sm:inline">
-              Architect:&nbsp;
-              <a href={t.architect_url} target="_blank" rel="noopener noreferrer" className="text-[#D8C3A5] hover:text-white underline underline-offset-2 transition-colors">{t.architect_name}</a>
-            </span>
-            <button onClick={()=>window.scrollTo({top:0,behavior:'smooth'})} className="flex items-center uppercase tracking-widest hover:text-white transition-colors border-l border-slate-600 pl-3">
-              <IconChevronUp size={12} className="md:mr-1"/> <span className="hidden sm:inline">TOP</span>
-            </button>
+      {/* Main Content */}
+      <div className="max-w-4xl mx-auto w-full px-4 sm:px-6 flex-1 flex flex-col py-8" onClick={handleInteraction}>
+        <div className="bg-white dark:bg-slate-800/80 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-lg p-6 md:p-10 min-h-[60vh]">
+          {renderContent()}
+          
+          <div className="mt-12 flex justify-between items-center pt-6 border-t border-slate-200 dark:border-slate-700 no-select">
+            <button onClick={()=>setModule(Math.max(0,module-1))} disabled={module===0} className="px-5 py-2.5 font-bold text-slate-500 hover:text-bcg-green dark:hover:text-bcg-gold disabled:opacity-0 transition-colors text-sm">← {t.nav_prev}</button>
+            <button onClick={()=>setModule(Math.min(TOTAL_MODULES-1,module+1))} disabled={module===TOTAL_MODULES-1} className="px-6 py-2.5 bg-bcg-green dark:bg-bcg-gold text-white dark:text-bcg-dark font-bold rounded-lg disabled:opacity-0 transition-all text-sm shadow-md hover:opacity-90">{t.nav_next} →</button>
           </div>
         </div>
+      </div>
+
+      {/* Footer */}
+      <footer className="bg-slate-200 dark:bg-slate-950 text-slate-600 dark:text-slate-400 border-t border-slate-300 dark:border-bcg-gold/30 h-8 flex items-center justify-between px-4 text-[10px] sm:text-xs no-select">
+         <div>{t.date} · {t.copyright}</div>
+         <div className="flex gap-4">
+           <span>{t.architect_label} <a href={t.architect_url} target="_blank" className="underline font-bold hover:text-bcg-green dark:hover:text-bcg-gold transition-colors">Prof. Shihmin Lo</a></span>
+           <button onClick={()=>window.scrollTo({top:0,behavior:'smooth'})} className="font-bold uppercase hover:text-bcg-green dark:hover:text-bcg-gold transition-colors">TOP ↑</button>
+         </div>
       </footer>
+
     </div>
   );
 }
